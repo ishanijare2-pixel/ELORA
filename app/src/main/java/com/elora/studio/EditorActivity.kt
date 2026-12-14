@@ -74,125 +74,177 @@ class EditorActivity : Activity() {
         sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Emerald"))
         selectedId = sceneObjects.first().id
 
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(8, 13, 11))
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(11, 16, 14))
+            setPadding(dp(16), dp(10), dp(16), dp(24))
+            setBackgroundColor(Color.rgb(8, 13, 11))
         }
+        scroll.addView(root)
+
         root.addView(TextView(this).apply {
-            text = "ELORA  /  3D WORKSPACE"
-            setTextColor(Color.rgb(234, 242, 236))
-            textSize = 15f
-            letterSpacing = 0.12f
+            text = "ELORA  /  STUDIO"
+            setTextColor(Color.rgb(240, 245, 241))
+            textSize = 19f
+            letterSpacing = 0.08f
+            setTypeface(null, android.graphics.Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(20, 14, 20, 8)
-        }, LinearLayout.LayoutParams(-1, 48))
+        }, LinearLayout.LayoutParams(-1, dp(42)))
+
+        root.addView(TextView(this).apply {
+            text = "Shape your ideas in three dimensions"
+            setTextColor(Color.rgb(145, 164, 154))
+            textSize = 11f
+            setPadding(0, 0, 0, dp(10))
+        })
 
         status = TextView(this).apply {
-            setTextColor(Color.rgb(114, 214, 160))
+            setTextColor(Color.rgb(131, 240, 178))
             textSize = 10f
-            letterSpacing = 0.06f
-            setPadding(20, 0, 20, 10)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = pillBackground(0xFF14231B.toInt(), 14)
         }
-        root.addView(status, LinearLayout.LayoutParams(-1, 30))
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
-        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.rgb(14, 22, 18)) }
-        root.addView(surfaceView, LinearLayout.LayoutParams(-1, 0, 1f))
+        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.rgb(13, 23, 18)) }
+        root.addView(surfaceView, LinearLayout.LayoutParams(-1, dp(290)).apply {
+            bottomMargin = dp(14)
+        })
 
-        root.addView(sectionLabel("SCENE HIERARCHY  •  TAP TO SELECT"))
+        root.addView(sectionLabel("SCENE  /  SELECT AN OBJECT"))
         objectStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(12, 4, 12, 8)
-            setBackgroundColor(Color.rgb(20, 29, 25))
+            setPadding(dp(2), dp(7), dp(2), dp(8))
         }
         root.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(objectStrip)
         })
 
-        root.addView(sectionLabel("ADD OBJECT"))
-        root.addView(buttonStrip(listOf("Cube", "Sphere", "Cylinder", "Cone", "Plane")) { addObject(it) })
+        root.addView(sectionLabel("ADD TO SCENE"))
+        root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane")) {
+            addObject(it.removePrefix("＋ "))
+        })
 
-        root.addView(sectionLabel("SELECTED OBJECT  •  ACTIONS"))
+        root.addView(sectionLabel("OBJECT ACTIONS"))
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(10, 2, 10, 5)
-            setBackgroundColor(Color.rgb(20, 29, 25))
         }
         actions.addView(actionButton("Duplicate") { duplicateSelected() }, weightedParams())
         actions.addView(actionButton("Rename") { renameSelected() }, weightedParams())
         actions.addView(actionButton("Delete") { deleteSelected() }, weightedParams())
         root.addView(actions)
 
-        root.addView(sectionLabel("MOVE  •  X / Y / Z"))
+        root.addView(sectionLabel("POSITION  /  X · Y · Z"))
         root.addView(axisControlRow("X") { item, delta -> item.x = (item.x + delta).coerceIn(-5f, 5f) })
         root.addView(axisControlRow("Y") { item, delta -> item.y = (item.y + delta).coerceIn(-5f, 5f) })
         root.addView(axisControlRow("Z") { item, delta -> item.z = (item.z + delta).coerceIn(-5f, 5f) })
 
-        root.addView(sectionLabel("ROTATE  •  X / Y / Z"))
+        root.addView(sectionLabel("ROTATION  /  X · Y · Z"))
         root.addView(axisControlRow("X°") { item, delta -> item.rotationX = wrapDegrees(item.rotationX + delta) }, 15f)
         root.addView(axisControlRow("Y°") { item, delta -> item.rotationY = wrapDegrees(item.rotationY + delta) }, 15f)
         root.addView(axisControlRow("Z°") { item, delta -> item.rotationZ = wrapDegrees(item.rotationZ + delta) }, 15f)
 
-        root.addView(sectionLabel("SCALE  •  X / Y / Z"))
+        root.addView(sectionLabel("SCALE  /  X · Y · Z"))
         root.addView(axisControlRow("X") { item, delta -> item.scaleX = (item.scaleX + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
         root.addView(axisControlRow("Y") { item, delta -> item.scaleY = (item.scaleY + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
         root.addView(axisControlRow("Z") { item, delta -> item.scaleZ = (item.scaleZ + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
         root.addView(actionButton("Reset transforms") { resetSelectedTransforms() },
-            LinearLayout.LayoutParams(-1, 44).apply { setMargins(12, 3, 12, 8) })
+            LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6); bottomMargin = dp(10) })
 
-        root.addView(sectionLabel("MATERIAL PRESETS  •  SELECTED OBJECT"))
+        root.addView(sectionLabel("SURFACE  /  MATERIAL PRESETS"))
         root.addView(buttonStrip(colors.keys.toList()) { color ->
             selectedObject?.let { it.color = color; refreshScene() }
         })
 
-        root.addView(actionButton("Reset scene") {
+        root.addView(actionButton("Reset entire scene") {
             sceneObjects.clear()
             sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Emerald"))
             selectedId = sceneObjects.first().id
             refreshScene()
-        }.apply { setTextColor(Color.rgb(114, 214, 160)) },
-            LinearLayout.LayoutParams(-1, 48).apply { setMargins(12, 6, 12, 10) })
+        }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
 
-        setContentView(root)
+        setContentView(scroll)
         modelViewer = ModelViewer(surfaceView)
         surfaceView.setOnTouchListener(modelViewer)
         refreshScene()
     }
 
-    private fun weightedParams() = LinearLayout.LayoutParams(0, 44, 1f).apply {
-        marginStart = 3; marginEnd = 3
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun pillBackground(color: Int, radius: Int) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), Color.rgb(39, 57, 47))
+        }
+
+    private fun weightedParams() = LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+        marginStart = dp(3); marginEnd = dp(3)
     }
 
     private fun sectionLabel(label: String) = TextView(this).apply {
         text = label
-        setTextColor(Color.rgb(155, 175, 163))
+        setTextColor(Color.rgb(131, 240, 178))
         textSize = 9f
-        letterSpacing = 0.12f
-        setPadding(16, 9, 16, 5)
-        setBackgroundColor(Color.rgb(20, 29, 25))
+        letterSpacing = 0.13f
+        setTypeface(null, android.graphics.Typeface.BOLD)
+        setPadding(dp(2), dp(14), dp(2), dp(7))
     }
 
-    private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
+    private fun actionButton(label: String, action: () -> Unit) = TextView(this).apply {
         text = label
-        textSize = 10f
-        isAllCaps = false
+        textSize = 11f
+        gravity = Gravity.CENTER
+        setTextColor(Color.rgb(226, 238, 230))
+        background = pillBackground(0xFF15221B.toInt(), 13)
+        setPadding(dp(12), 0, dp(12), 0)
+        isClickable = true
+        isFocusable = true
         setOnClickListener { action() }
     }
 
     private fun buttonStrip(labels: List<String>, onSelect: (String) -> Unit): HorizontalScrollView {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(12, 4, 12, 8)
-            setBackgroundColor(Color.rgb(20, 29, 25))
+            setPadding(0, dp(3), 0, dp(5))
         }
         labels.forEach { label ->
             row.addView(actionButton(label) { onSelect(label) },
-                LinearLayout.LayoutParams(-2, 42).apply { marginEnd = 7 })
+                LinearLayout.LayoutParams(-2, dp(42)).apply { marginEnd = dp(7) })
         }
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(row)
+        }
+    }
+
+    private fun axisControlRow(axis: String, step: Float = 0.25f, update: (SceneObject, Float) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = pillBackground(0xFF101915.toInt(), 14)
+        }
+        row.addView(TextView(this).apply {
+            text = axis
+            textSize = 12f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(131, 240, 178))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(40)))
+        row.addView(actionButton("−") { selectedObject?.let { update(it, -step); refreshScene() } },
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
+        row.addView(actionButton("+") { selectedObject?.let { update(it, step); refreshScene() } },
+            LinearLayout.LayoutParams(0, dp(38), 1f))
+        return row.apply {
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.bottomMargin = dp(5)
+            layoutParams = params
         }
     }
 
