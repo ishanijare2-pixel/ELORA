@@ -138,6 +138,10 @@ class EditorActivity : Activity() {
             addView(objectStrip)
         })
 
+        root.addView(sectionLabel("SCENE TEMPLATES  /  STARTING POINTS"))
+        root.addView(buttonStrip(listOf("Product", "Interior", "Architecture", "Character", "Abstract")) {
+            applyTemplate(it)
+        })
         root.addView(sectionLabel("ADD TO SCENE"))
         root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane")) {
             addObject(it.removePrefix("＋ "))
@@ -598,6 +602,79 @@ class EditorActivity : Activity() {
             params.bottomMargin = dp(5)
             layoutParams = params
         }
+    }
+
+    private fun applyTemplate(template: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Load $template template?")
+            .setMessage("This replaces the current scene with a prepared starting composition. Save your current scene first if you want to keep it.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Load template") { _, _ ->
+                val items = mutableListOf<SceneObject>()
+                var id = 1
+                fun add(
+                    name: String, shape: String, color: String,
+                    x: Float, y: Float, z: Float,
+                    sx: Float = 1f, sy: Float = 1f, sz: Float = 1f,
+                    metallic: Float = 0.22f, roughness: Float = 0.32f
+                ) {
+                    items.add(SceneObject(
+                        id++, name, shape, color,
+                        x = x, y = y, z = z,
+                        scaleX = sx, scaleY = sy, scaleZ = sz,
+                        metallic = metallic, roughness = roughness
+                    ))
+                }
+                when (template) {
+                    "Product" -> {
+                        add("Display plinth", "Cylinder", "Ivory", 0f, -0.72f, 0f, 1.45f, 0.18f, 1.45f, 0.25f, 0.28f)
+                        add("Hero product", "Cube", "Emerald", 0f, 0.12f, 0f, 0.72f, 0.82f, 0.48f, 0.42f, 0.2f)
+                        add("Accent sphere", "Sphere", "Gold", 0.92f, 0.45f, 0.18f, 0.2f, 0.2f, 0.2f, 0.7f, 0.18f)
+                        add("Backdrop", "Plane", "Ocean", 0f, -0.95f, 0f, 2.8f, 1f, 2.8f)
+                    }
+                    "Interior" -> {
+                        add("Room floor", "Plane", "Ivory", 0f, -0.82f, 0f, 2.8f, 1f, 2.8f)
+                        add("Sofa base", "Cube", "Ocean", 0f, -0.28f, 0.05f, 1.25f, 0.34f, 0.52f)
+                        add("Sofa back", "Cube", "Ocean", 0f, 0.16f, -0.38f, 1.25f, 0.52f, 0.18f)
+                        add("Side table", "Cylinder", "Gold", 1.12f, -0.42f, 0.05f, 0.34f, 0.38f, 0.34f, 0.65f, 0.22f)
+                        add("Pendant light", "Sphere", "Ivory", -0.95f, 0.82f, 0f, 0.22f, 0.22f, 0.22f)
+                        add("Feature wall", "Cube", "Rose", 0f, 0.15f, -1.1f, 2.2f, 1.2f, 0.08f)
+                    }
+                    "Architecture" -> {
+                        add("Site base", "Plane", "Ivory", 0f, -0.9f, 0f, 2.8f, 1f, 2.8f)
+                        add("Main structure", "Cube", "Ivory", 0f, 0.05f, 0f, 1.05f, 0.95f, 0.8f, 0.12f, 0.5f)
+                        add("Left wing", "Cube", "Ocean", -1.18f, -0.18f, 0.08f, 0.48f, 0.68f, 0.72f)
+                        add("Right wing", "Cube", "Emerald", 1.18f, -0.18f, 0.08f, 0.48f, 0.68f, 0.72f)
+                        add("Entry canopy", "Cube", "Gold", 0f, 0.68f, 0.88f, 0.72f, 0.1f, 0.35f, 0.55f, 0.24f)
+                        add("Tower", "Cylinder", "Rose", 0f, 1.08f, -0.3f, 0.28f, 0.48f, 0.28f)
+                    }
+                    "Character" -> {
+                        add("Body", "Sphere", "Ocean", 0f, -0.12f, 0f, 0.48f, 0.68f, 0.32f)
+                        add("Head", "Sphere", "Ivory", 0f, 0.78f, 0f, 0.34f, 0.34f, 0.34f)
+                        add("Left arm", "Cylinder", "Rose", -0.62f, -0.08f, 0f, 0.16f, 0.58f, 0.16f)
+                        add("Right arm", "Cylinder", "Rose", 0.62f, -0.08f, 0f, 0.16f, 0.58f, 0.16f)
+                        add("Left leg", "Cylinder", "Emerald", -0.22f, -0.92f, 0f, 0.18f, 0.52f, 0.18f)
+                        add("Right leg", "Cylinder", "Emerald", 0.22f, -0.92f, 0f, 0.18f, 0.52f, 0.18f)
+                    }
+                    "Abstract" -> {
+                        add("Core cube", "Cube", "Emerald", 0f, 0f, 0f, 0.62f, 0.62f, 0.62f, 0.55f, 0.22f)
+                        add("Orbit sphere", "Sphere", "Gold", 0.92f, 0.52f, 0f, 0.34f, 0.34f, 0.34f, 0.7f, 0.16f)
+                        add("Tall form", "Cylinder", "Rose", -0.92f, 0.1f, 0f, 0.22f, 0.95f, 0.22f, 0.3f, 0.24f)
+                        add("Cone accent", "Cone", "Ocean", 0f, 1.02f, -0.45f, 0.42f, 0.52f, 0.42f)
+                        add("Ground plane", "Plane", "Ivory", 0f, -0.9f, 0f, 2.6f, 1f, 2.6f)
+                    }
+                }
+                sceneObjects.clear()
+                sceneObjects.addAll(items)
+                nextId = id
+                selectedId = sceneObjects.firstOrNull()?.id ?: -1
+                importedPreviewBytes = null
+                undoHistory.clear()
+                redoHistory.clear()
+                refreshScene()
+                status.text = "$template TEMPLATE LOADED • ${sceneObjects.size} OBJECTS"
+            }
+            .show()
     }
 
     private fun addObject(shape: String) {
