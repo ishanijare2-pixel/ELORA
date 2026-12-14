@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -78,6 +79,10 @@ private fun EloraApp(context: Context) {
     var selected by rememberSaveable { mutableStateOf("Home") }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<String?>(null) }
+    var renameValue by rememberSaveable { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<String?>(null) }
+    var detailsTarget by remember { mutableStateOf<String?>(null) }
     val launchEditor: (String) -> Unit = { projectName ->
         context.startActivity(Intent(context, EditorActivity::class.java).putExtra("project_name", projectName))
     }
@@ -91,16 +96,113 @@ private fun EloraApp(context: Context) {
                 TopBrandBar()
                 Box(Modifier.weight(1f)) {
                     when (selected) {
-                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, { launchEditor("Untitled Project") }, { launchEditor(it) })
+                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, { launchEditor("Untitled Project") }, { launchEditor(it) },
+                            { renameTarget = it; renameValue = it },
+                            { deleteTarget = it },
+                            { detailsTarget = it })
                         "Create" -> CreateScreen({ showCreate = true }, { launchEditor("Untitled Project") })
                         "Assets" -> AssetsScreen()
-                        "Projects" -> ProjectsScreen(projects, { showCreate = true }, { launchEditor(it) })
+                        "Projects" -> ProjectsScreen(
+                            projects, { showCreate = true }, { launchEditor(it) },
+                            { renameTarget = it; renameValue = it },
+                            { deleteTarget = it },
+                            { detailsTarget = it }
+                        )
                         else -> StudioScreen { launchEditor("Untitled Project") }
                     }
                 }
                 FloatingNavigation(selected) { selected = it }
             }
         }
+    }
+
+    if (renameTarget != null) {
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            containerColor = SurfaceTwo,
+            title = { Text("Rename project", color = Cream, fontWeight = FontWeight.SemiBold) },
+            text = {
+                OutlinedTextField(
+                    value = renameValue, onValueChange = { renameValue = it.take(60) },
+                    label = { Text("New project name") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Emerald, focusedLabelColor = Emerald,
+                        unfocusedBorderColor = Hairline, focusedTextColor = Cream,
+                        unfocusedTextColor = Cream
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val oldName = renameTarget!!
+                    val newProjectName = renameValue.trim()
+                    if (newProjectName.isNotEmpty() &&
+                        projects.none { it.equals(newProjectName, ignoreCase = true) && !it.equals(oldName, ignoreCase = true) }) {
+                        val scenePrefs = context.getSharedPreferences("elora_scene_storage", Context.MODE_PRIVATE)
+                        val oldKey = "project_scene_$oldName"
+                        val newKey = "project_scene_$newProjectName"
+                        val savedScene = scenePrefs.getString(oldKey, null)
+                        if (savedScene != null) {
+                            scenePrefs.edit().putString(newKey, savedScene).remove(oldKey).apply()
+                        }
+                        val index = projects.indexOf(oldName)
+                        if (index >= 0) projects[index] = newProjectName
+                        prefs.edit().putStringSet("names", projects.toSet()).apply()
+                        renameTarget = null
+                    }
+                }) { Text("Save name", color = Emerald, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("Cancel", color = Muted) }
+            }
+        )
+    }
+
+    if (deleteTarget != null) {
+        val target = deleteTarget!!
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            containerColor = SurfaceTwo,
+            title = { Text("Delete project?", color = Cream, fontWeight = FontWeight.SemiBold) },
+            text = { Text("“$target” and its locally saved scene will be permanently removed from this device.", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    projects.remove(target)
+                    prefs.edit().putStringSet("names", projects.toSet()).apply()
+                    context.getSharedPreferences("elora_scene_storage", Context.MODE_PRIVATE)
+                        .edit().remove("project_scene_$target").apply()
+                    deleteTarget = null
+                }) { Text("Delete", color = Color(0xFFE59A91), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel", color = Muted) }
+            }
+        )
+    }
+
+    if (detailsTarget != null) {
+        val target = detailsTarget!!
+        val scenePrefs = context.getSharedPreferences("elora_scene_storage", Context.MODE_PRIVATE)
+        val saved = scenePrefs.getString("project_scene_$target", null)
+        val objectCount = try {
+            org.json.JSONObject(saved ?: "").getJSONArray("objects").length()
+        } catch (_: Exception) { 0 }
+        AlertDialog(
+            onDismissRequest = { detailsTarget = null },
+            containerColor = SurfaceTwo,
+            title = { Text(target, color = Cream, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Project type     3D scene", color = Muted)
+                    Text("Storage             This device", color = Muted)
+                    Text("Saved scene      ${if (saved != null) "Available" else "Not saved yet"}", color = Muted)
+                    Text("Scene objects   $objectCount", color = Muted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { detailsTarget = null }) { Text("Close", color = Emerald) }
+            }
+        )
     }
 
     if (showCreate) {
@@ -288,7 +390,7 @@ private fun HomeScreen(
             EmptyState("No projects yet", "Your next creation can start here.", Icons.Outlined.FolderOpen)
         } else {
             projects.take(3).forEachIndexed { index, project ->
-                ProjectRow(project, index) { onOpenProject(project) }
+                ProjectRow(project, index, { onOpenProject(project) })
             }
         }
         Spacer(Modifier.height(5.dp))
@@ -313,7 +415,11 @@ private fun ActionTile(title: String, subtitle: String, icon: ImageVector, modif
 }
 
 @Composable
-private fun ProjectRow(name: String, index: Int, onClick: () -> Unit = {}) {
+private fun ProjectRow(
+    name: String, index: Int, onClick: () -> Unit = {},
+    onRename: () -> Unit = {}, onDelete: () -> Unit = {}, onDetails: () -> Unit = {}
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceOne)
             .border(1.dp, Hairline, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(13.dp),
@@ -329,7 +435,19 @@ private fun ProjectRow(name: String, index: Int, onClick: () -> Unit = {}) {
             Text(name, color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text("Local project  ·  0${index + 1}", color = Muted, fontSize = 10.sp)
         }
-        Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(19.dp))
+        Box {
+            Icon(Icons.Outlined.MoreVert, null, tint = Muted,
+                modifier = Modifier.clip(CircleShape).clickable { menuExpanded = true }.padding(5.dp))
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.background(SurfaceTwo)) {
+                DropdownMenuItem(text = { Text("Project details", color = Cream) },
+                    onClick = { menuExpanded = false; onDetails() })
+                DropdownMenuItem(text = { Text("Rename", color = Cream) },
+                    onClick = { menuExpanded = false; onRename() })
+                DropdownMenuItem(text = { Text("Delete", color = Color(0xFFE59A91)) },
+                    onClick = { menuExpanded = false; onDelete() })
+            }
+        }
     }
 }
 
@@ -398,7 +516,10 @@ private fun AssetsScreen() {
 }
 
 @Composable
-private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit, onOpenProject: (String) -> Unit) {
+private fun ProjectsScreen(
+    projects: List<String>, onCreate: () -> Unit, onOpenProject: (String) -> Unit,
+    onRename: (String) -> Unit, onDelete: (String) -> Unit, onDetails: (String) -> Unit
+) {
     PageColumn {
         Eyebrow("Your workspace")
         Text("Projects", color = Cream, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
@@ -415,7 +536,10 @@ private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit, onOpenP
         if (projects.isEmpty()) {
             EmptyState("Nothing here yet", "Create your first project to get started.", Icons.Outlined.FolderOpen)
         } else {
-            projects.forEachIndexed { index, name -> ProjectRow(name, index) { onOpenProject(name) } }
+            projects.forEachIndexed { index, name ->
+                ProjectRow(name, index, { onOpenProject(name) }, { onRename(name) },
+                    { onDelete(name) }, { onDetails(name) })
+            }
         }
     }
 }
