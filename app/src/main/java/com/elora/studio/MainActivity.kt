@@ -329,7 +329,9 @@ private fun SectionHeading(title: String, action: String? = null, onAction: (() 
 
 @Composable
 private fun HomeScreen(
-    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: () -> Unit, onOpenProject: (String) -> Unit
+    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit,
+    onOpenStudio: () -> Unit, onOpenProject: (String) -> Unit,
+    onRename: (String) -> Unit, onDelete: (String) -> Unit, onDetails: (String) -> Unit
 ) {
     PageColumn {
         Spacer(Modifier.height(3.dp))
@@ -390,7 +392,8 @@ private fun HomeScreen(
             EmptyState("No projects yet", "Your next creation can start here.", Icons.Outlined.FolderOpen)
         } else {
             projects.take(3).forEachIndexed { index, project ->
-                ProjectRow(project, index, { onOpenProject(project) })
+                ProjectRow(project, index, { onOpenProject(project) }, { onRename(project) },
+                    { onDelete(project) }, { onDetails(project) })
             }
         }
         Spacer(Modifier.height(5.dp))
