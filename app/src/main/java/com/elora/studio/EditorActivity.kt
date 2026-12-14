@@ -40,7 +40,8 @@ private data class SceneObject(
     var metallic: Float = 0.22f,
     var roughness: Float = 0.32f,
     var opacity: Float = 1f,
-    var textureUri: String? = null
+    var textureUri: String? = null,
+    var visible: Boolean = true
 )
 
 class EditorActivity : Activity() {
@@ -156,6 +157,8 @@ class EditorActivity : Activity() {
         actions.addView(actionButton("Rename", { renameSelected() }), weightedParams())
         actions.addView(actionButton("Delete", { deleteSelected() }), weightedParams())
         root.addView(actions)
+        root.addView(actionButton("Show / hide selected object") { toggleSelectedVisibility() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
         root.addView(sectionLabel("QUICK PLACEMENT  /  ALIGNMENT"))
         root.addView(buttonStrip(listOf("Center X", "Center Y", "Center Z", "Ground", "Origin")) {
@@ -402,6 +405,7 @@ class EditorActivity : Activity() {
             obj.put("roughness", item.roughness.toDouble())
             obj.put("opacity", item.opacity.toDouble())
             obj.put("textureUri", item.textureUri)
+            obj.put("visible", item.visible)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -475,7 +479,8 @@ class EditorActivity : Activity() {
                     obj.optDouble("metallic", 0.22).toFloat().coerceIn(0f, 1f),
                     obj.optDouble("roughness", 0.32).toFloat().coerceIn(0.05f, 1f),
                     obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f),
-                    obj.optString("textureUri", "").takeIf { it.isNotBlank() }
+                    obj.optString("textureUri", "").takeIf { it.isNotBlank() },
+                    obj.optBoolean("visible", true)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -754,6 +759,17 @@ class EditorActivity : Activity() {
         status.text = "$action APPLIED • ${item.name.uppercase()}"
     }
 
+    private fun toggleSelectedVisibility() {
+        val item = selectedObject ?: return
+        if (item.visible && sceneObjects.none { it.visible && it.id != item.id }) {
+            status.text = "AT LEAST ONE OBJECT MUST REMAIN VISIBLE"
+            return
+        }
+        item.visible = !item.visible
+        refreshScene()
+        status.text = "${if (item.visible) "SHOWN" else "HIDDEN"} • ${item.name.uppercase()}"
+    }
+
     private fun resetSelectedTransforms() {
         selectedObject?.let { item ->
             item.x = 0f; item.y = 0f; item.z = 0f
@@ -773,7 +789,8 @@ class EditorActivity : Activity() {
         if (!::objectStrip.isInitialized) return
         objectStrip.removeAllViews()
         sceneObjects.forEach { item ->
-            val label = if (item.id == selectedId) "◆ ${item.name}" else item.name
+            val visibility = if (item.visible) "" else "  ◌ HIDDEN"
+            val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility
             objectStrip.addView(actionButton(label) { selectObject(item.id) }.apply {
                 if (item.id == selectedId) setTextColor(Color.rgb(185, 170, 145))
             }, LinearLayout.LayoutParams(-2, 42).apply { marginEnd = 7 })
@@ -783,7 +800,7 @@ class EditorActivity : Activity() {
     private fun refreshStatus() {
         val item = selectedObject
         status.text = if (item == null) "SCENE EMPTY" else
-            "${item.name.uppercase()} • ${item.shape.uppercase()} • POS ${"%.1f".format(item.x)},${"%.1f".format(item.y)},${"%.1f".format(item.z)} • ROT ${"%.0f".format(item.rotationX)},${"%.0f".format(item.rotationY)},${"%.0f".format(item.rotationZ)} • ${sceneObjects.size} OBJECT(S)"
+            "${if (item.visible) "VISIBLE" else "HIDDEN"} • ${item.name.uppercase()} • ${item.shape.uppercase()} • POS ${"%.1f".format(item.x)},${"%.1f".format(item.y)},${"%.1f".format(item.z)} • ROT ${"%.0f".format(item.rotationX)},${"%.0f".format(item.rotationY)},${"%.0f".format(item.rotationZ)} • ${sceneObjects.size} OBJECT(S)"
     }
 
     private fun refreshScene() {
@@ -801,7 +818,7 @@ class EditorActivity : Activity() {
             buffer.flip()
             modelViewer.loadModelGlb(buffer)
         } else {
-            modelViewer.loadModelGlb(createSceneGlb(sceneObjects))
+            modelViewer.loadModelGlb(createSceneGlb(sceneObjects.filter { it.visible }))
         }
         modelViewer.transformToUnitCube()
         refreshHierarchy()
