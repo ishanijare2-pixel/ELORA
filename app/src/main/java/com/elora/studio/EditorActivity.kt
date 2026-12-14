@@ -41,7 +41,8 @@ private data class SceneObject(
     var roughness: Float = 0.32f,
     var opacity: Float = 1f,
     var textureUri: String? = null,
-    var visible: Boolean = true
+    var visible: Boolean = true,
+    var locked: Boolean = false
 )
 
 class EditorActivity : Activity() {
@@ -168,6 +169,8 @@ class EditorActivity : Activity() {
         actions.addView(actionButton("Delete", { deleteSelected() }), weightedParams())
         root.addView(actions)
         root.addView(actionButton("Show / hide selected object") { toggleSelectedVisibility() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(actionButton("Lock / unlock selected object") { toggleSelectedLock() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
         root.addView(sectionLabel("QUICK PLACEMENT  /  ALIGNMENT"))
@@ -504,6 +507,7 @@ class EditorActivity : Activity() {
             obj.put("opacity", item.opacity.toDouble())
             obj.put("textureUri", item.textureUri)
             obj.put("visible", item.visible)
+            obj.put("locked", item.locked)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -563,7 +567,7 @@ class EditorActivity : Activity() {
                 sceneObjects.add(SceneObject(
                     obj.optInt("id", i + 1),
                     obj.optString("name", "$shape ${i + 1}"),
-                    if (shape in listOf("Cube", "Sphere", "Cylinder", "Cone", "Plane")) shape else "Cube",
+                    if (shape in listOf("Cube", "Sphere", "Cylinder", "Cone", "Plane", "Torus", "Capsule")) shape else "Cube",
                     if (colors.containsKey(color) || color.matches(Regex("#[0-9A-Fa-f]{6}"))) color else "Ivory",
                     obj.optDouble("x", 0.0).toFloat(),
                     obj.optDouble("y", 0.0).toFloat(),
@@ -578,7 +582,8 @@ class EditorActivity : Activity() {
                     obj.optDouble("roughness", 0.32).toFloat().coerceIn(0.05f, 1f),
                     obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f),
                     obj.optString("textureUri", "").takeIf { it.isNotBlank() },
-                    obj.optBoolean("visible", true)
+                    obj.optBoolean("visible", true),
+                    obj.optBoolean("locked", false)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -701,9 +706,9 @@ class EditorActivity : Activity() {
             setTextColor(Color.rgb(193, 180, 158))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(dp(38), dp(40)))
-        row.addView(actionButton("−", { selectedObject?.let { update(it, -step); refreshScene() } }),
+        row.addView(actionButton("−", { selectedObject?.let { if (it.locked) status.text = "OBJECT LOCKED • UNLOCK TO EDIT" else { update(it, -step); refreshScene() } } }),
             LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
-        row.addView(actionButton("+", { selectedObject?.let { update(it, step); refreshScene() } }),
+        row.addView(actionButton("+", { selectedObject?.let { if (it.locked) status.text = "OBJECT LOCKED • UNLOCK TO EDIT" else { update(it, step); refreshScene() } } }),
             LinearLayout.LayoutParams(0, dp(38), 1f))
         return row.apply {
             val params = LinearLayout.LayoutParams(-1, -2)
@@ -795,6 +800,7 @@ class EditorActivity : Activity() {
 
     private fun duplicateSelected() {
         val source = selectedObject ?: return
+        if (source.locked) { status.text = "OBJECT LOCKED • UNLOCK TO DUPLICATE"; return }
         val copy = source.copy(
             id = nextId++,
             name = "${source.name} Copy",
@@ -808,6 +814,7 @@ class EditorActivity : Activity() {
 
     private fun renameSelected() {
         val item = selectedObject ?: return
+        if (item.locked) { status.text = "OBJECT LOCKED • UNLOCK TO RENAME"; return }
         val field = EditText(this).apply {
             setText(item.name)
             setSelection(text.length)
@@ -827,6 +834,7 @@ class EditorActivity : Activity() {
     }
 
     private fun deleteSelected() {
+        if (selectedObject?.locked == true) { status.text = "OBJECT LOCKED • UNLOCK TO DELETE"; return }
         if (sceneObjects.size <= 1) {
             status.text = "Keep at least one object in the scene."
             return
@@ -846,6 +854,7 @@ class EditorActivity : Activity() {
 
     private fun applyPlacementAction(action: String) {
         val item = selectedObject ?: return
+        if (item.locked) { status.text = "OBJECT LOCKED • UNLOCK TO MOVE"; return }
         when (action) {
             "Center X" -> item.x = 0f
             "Center Y" -> item.y = 0f
@@ -859,6 +868,7 @@ class EditorActivity : Activity() {
 
     private fun toggleSelectedVisibility() {
         val item = selectedObject ?: return
+        if (item.locked) { status.text = "OBJECT LOCKED • UNLOCK TO CHANGE VISIBILITY"; return }
         if (item.visible && sceneObjects.none { it.visible && it.id != item.id }) {
             status.text = "AT LEAST ONE OBJECT MUST REMAIN VISIBLE"
             return
@@ -870,11 +880,19 @@ class EditorActivity : Activity() {
 
     private fun resetSelectedTransforms() {
         selectedObject?.let { item ->
+            if (item.locked) { status.text = "OBJECT LOCKED • UNLOCK TO EDIT"; return }
             item.x = 0f; item.y = 0f; item.z = 0f
             item.rotationX = 0f; item.rotationY = 0f; item.rotationZ = 0f
             item.scaleX = 1f; item.scaleY = 1f; item.scaleZ = 1f
             refreshScene()
         }
+    }
+
+    private fun toggleSelectedLock() {
+        val item = selectedObject ?: return
+        item.locked = !item.locked
+        refreshScene()
+        status.text = "${if (item.locked) "LOCKED" else "UNLOCKED"} • ${item.name.uppercase()}"
     }
 
     private fun selectObject(id: Int) {
@@ -888,7 +906,8 @@ class EditorActivity : Activity() {
         objectStrip.removeAllViews()
         sceneObjects.forEach { item ->
             val visibility = if (item.visible) "" else "  ◌ HIDDEN"
-            val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility
+            val lockMark = if (item.locked) "  [LOCKED]" else ""
+            val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility + lockMark
             objectStrip.addView(actionButton(label) { selectObject(item.id) }.apply {
                 if (item.id == selectedId) setTextColor(Color.rgb(185, 170, 145))
             }, LinearLayout.LayoutParams(-2, 42).apply { marginEnd = 7 })
