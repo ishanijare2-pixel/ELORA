@@ -53,6 +53,8 @@ class EditorActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var statsPanel: TextView
     private lateinit var objectStrip: LinearLayout
+    private lateinit var objectSearch: EditText
+    private lateinit var hierarchyEmpty: TextView
     private val choreographer = Choreographer.getInstance()
     private var running = false
     private var nextId = 1
@@ -141,10 +143,37 @@ class EditorActivity : Activity() {
         })
 
         root.addView(sectionLabel("SCENE  /  SELECT AN OBJECT"))
+        objectSearch = EditText(this).apply {
+            hint = "Search objects by name or shape"
+            setSingleLine(true)
+            textSize = 12f
+            setTextColor(Color.rgb(242, 239, 232))
+            setHintTextColor(Color.rgb(145, 143, 138))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = pillBackground(0xFF2B2C2F.toInt(), 12)
+        }
+        root.addView(objectSearch, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            bottomMargin = dp(4)
+        })
+        hierarchyEmpty = TextView(this).apply {
+            text = "No matching objects"
+            setTextColor(Color.rgb(170, 166, 158))
+            textSize = 11f
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            visibility = android.view.View.GONE
+        }
+        root.addView(hierarchyEmpty)
         objectStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(2), dp(7), dp(2), dp(8))
         }
+        objectSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                refreshHierarchy()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         root.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(objectStrip)
@@ -904,7 +933,15 @@ class EditorActivity : Activity() {
     private fun refreshHierarchy() {
         if (!::objectStrip.isInitialized) return
         objectStrip.removeAllViews()
-        sceneObjects.forEach { item ->
+        val query = if (::objectSearch.isInitialized) objectSearch.text.toString().trim() else ""
+        val matches = sceneObjects.filter { item ->
+            query.isBlank() || item.name.contains(query, ignoreCase = true) ||
+                item.shape.contains(query, ignoreCase = true)
+        }
+        if (::hierarchyEmpty.isInitialized) {
+            hierarchyEmpty.visibility = if (matches.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        matches.forEach { item ->
             val visibility = if (item.visible) "" else "  ◌ HIDDEN"
             val lockMark = if (item.locked) "  [LOCKED]" else ""
             val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility + lockMark
