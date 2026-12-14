@@ -1,39 +1,44 @@
 # ELORA
 **The Art of Creation.**
 
-ELORA is an ambitious Android 3D creation and design studio. The project is being developed in modular stages, beginning with its Android foundation and expanding toward a capable 3D modelling, scene composition, material, rendering, animation and export workflow.
+ELORA is an Android 3D creation studio built with Kotlin, Jetpack Compose and Google Filament. Its goal is to grow into a practical workspace for creating, editing, presenting and exporting 3D designs.
 
-## Current foundation
-- Kotlin and Jetpack Compose
+## Implemented foundation
 - Premium Obsidian + Emerald interface
 - Home, Create, Assets, Projects and Studio navigation
-- Create and locally remember project names
+- Locally remembered project names
+- Filament-powered interactive 3D viewport
+- Orbit / pan / zoom interaction through the viewport
+- Procedural primitive library: cube, sphere, cylinder, cone and plane
+- Uniform scale controls for the active primitive
+- Five material colour presets: Emerald, Ivory, Ocean, Rose and Gold
 - GitHub Actions debug APK workflow
 
-## Planned modules
-1. Interactive 3D viewport and camera controls
-2. Primitive object creation and transforms
-3. Mesh and shape modelling tools
-4. Materials, colours and texture library
-5. Scene hierarchy, layers and assemblies
-6. Lighting, cameras and rendering
-7. Timeline and keyframe animation
-8. Product design and presentation tools
-9. Model and image import/export
-10. Project history, recovery and optimisation
-11. Optional extensions, sharing and AR capabilities
+## Development roadmap
+1. Multi-object scenes, object selection and duplication
+2. Move and rotate transforms, plus per-axis scaling
+3. Scene hierarchy, groups and layers
+4. Editable material properties and texture support
+5. Persistent scene files, autosave and undo/redo
+6. Import and export workflows for supported 3D formats
+7. Lighting, camera controls and rendering presets
+8. Animation timeline and keyframes
+9. Product presentation tools and advanced viewport options
+10. Performance, accessibility, onboarding and release packaging
 
 ## Technology
 - Kotlin
 - Jetpack Compose / Material 3
 - Android Gradle Plugin
-- Google Filament is planned for the dedicated 3D rendering layer
+- Google Filament 1.56.0
 
 ## Build
-The GitHub Actions workflow builds a debug APK on pushes to the main branch and can also be started manually from the Actions tab.
+GitHub Actions builds a debug APK on pushes to the main branch and can also be started manually from the Actions tab.
 
 ## Development status
-This is an early foundation build. The current project list stores project names locally; it does not yet save editable 3D scenes. The 3D viewport, modelling engine, rendering and export features are planned milestones and should not be represented as implemented until they are built and tested.
+This is an actively developed early-stage studio. The current editor displays one procedural primitive at a time and provides uniform scaling and material colour presets. Project names are stored locally, but editable 3D scenes are not yet persisted. Multi-object editing, full transform gizmos, texture editing, import/export, animation and final rendering workflows remain future milestones.
+
+Do not market roadmap items as completed until they have been implemented and tested.
 
 ## Package
 com.elora.studio
