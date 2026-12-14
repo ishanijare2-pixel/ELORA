@@ -145,14 +145,14 @@ class EditorActivity : Activity() {
         root.addView(axisControlRow("Z") { item, delta -> item.z = (item.z + delta).coerceIn(-5f, 5f) })
 
         root.addView(sectionLabel("ROTATION  /  X · Y · Z"))
-        root.addView(axisControlRow("X°") { item, delta -> item.rotationX = wrapDegrees(item.rotationX + delta) }, 15f)
-        root.addView(axisControlRow("Y°") { item, delta -> item.rotationY = wrapDegrees(item.rotationY + delta) }, 15f)
-        root.addView(axisControlRow("Z°") { item, delta -> item.rotationZ = wrapDegrees(item.rotationZ + delta) }, 15f)
+        root.addView(axisControlRow("X°", 15f) { item, delta -> item.rotationX = wrapDegrees(item.rotationX + delta) })
+        root.addView(axisControlRow("Y°", 15f) { item, delta -> item.rotationY = wrapDegrees(item.rotationY + delta) })
+        root.addView(axisControlRow("Z°", 15f) { item, delta -> item.rotationZ = wrapDegrees(item.rotationZ + delta) })
 
         root.addView(sectionLabel("SCALE  /  X · Y · Z"))
-        root.addView(axisControlRow("X") { item, delta -> item.scaleX = (item.scaleX + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
-        root.addView(axisControlRow("Y") { item, delta -> item.scaleY = (item.scaleY + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
-        root.addView(axisControlRow("Z") { item, delta -> item.scaleZ = (item.scaleZ + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
+        root.addView(axisControlRow("X", 0.25f) { item, delta -> item.scaleX = (item.scaleX + delta * 0.1f).coerceIn(0.1f, 4f) })
+        root.addView(axisControlRow("Y", 0.25f) { item, delta -> item.scaleY = (item.scaleY + delta * 0.1f).coerceIn(0.1f, 4f) })
+        root.addView(axisControlRow("Z", 0.25f) { item, delta -> item.scaleZ = (item.scaleZ + delta * 0.1f).coerceIn(0.1f, 4f) })
         root.addView(actionButton("Reset transforms") { resetSelectedTransforms() },
             LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6); bottomMargin = dp(10) })
 
@@ -294,24 +294,6 @@ class EditorActivity : Activity() {
         sceneObjects.removeAll { it.id == selectedId }
         selectedId = sceneObjects[max(0, index - 1)].id
         refreshScene()
-    }
-
-    private fun axisControlRow(axis: String, step: Float = 0.25f, update: (SceneObject, Float) -> Unit): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 1, 12, 1)
-            setBackgroundColor(Color.rgb(43, 44, 47))
-        }
-        row.addView(TextView(this).apply {
-            text = axis
-            textSize = 11f
-            setTextColor(Color.rgb(185, 170, 145))
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(38, 38))
-        row.addView(actionButton("−") { selectedObject?.let { update(it, -step); refreshScene() } }, weightedParams())
-        row.addView(actionButton("+") { selectedObject?.let { update(it, step); refreshScene() } }, weightedParams())
-        return row
     }
 
     private fun wrapDegrees(value: Float): Float {
