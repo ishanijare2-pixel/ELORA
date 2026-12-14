@@ -58,6 +58,8 @@ class EditorActivity : Activity() {
     private val undoHistory = mutableListOf<String>()
     private val redoHistory = mutableListOf<String>()
     private var importedPreviewBytes: ByteArray? = null
+    private var projectName: String = "Welcome Project"
+    private val sceneStorageKey: String get() = "project_scene_$projectName"
 
     private val colors = linkedMapOf(
         "Emerald" to floatArrayOf(0.20f, 0.78f, 0.48f, 1f),
@@ -80,6 +82,7 @@ class EditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        projectName = intent.getStringExtra("project_name")?.take(80)?.ifBlank { "Welcome Project" } ?: "Welcome Project"
         if (!restoreScene()) {
             sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Ivory"))
             selectedId = sceneObjects.first().id
@@ -97,7 +100,7 @@ class EditorActivity : Activity() {
         scroll.addView(root)
 
         root.addView(TextView(this).apply {
-            text = "ELORA  /  STUDIO"
+            text = "ELORA  /  ${projectName.uppercase()}"
             setTextColor(Color.rgb(242, 239, 232))
             textSize = 19f
             letterSpacing = 0.08f
@@ -397,13 +400,13 @@ class EditorActivity : Activity() {
     }
 
     private fun saveScene(showMessage: Boolean) {
-        scenePreferences().edit().putString("last_scene", serializeScene()).apply()
-        if (showMessage && ::status.isInitialized) status.text = "SCENE SAVED LOCALLY • ${sceneObjects.size} OBJECT(S)"
+        scenePreferences().edit().putString(sceneStorageKey, serializeScene()).apply()
+        if (showMessage && ::status.isInitialized) status.text = "SAVED • $projectName • ${sceneObjects.size} OBJECT(S)"
     }
 
     private fun recordHistoryIfChanged() {
         val current = serializeScene()
-        val previous = scenePreferences().getString("last_scene", null)
+        val previous = scenePreferences().getString(sceneStorageKey, null)
         if (previous != null && previous != current) {
             undoHistory.add(previous)
             if (undoHistory.size > 50) undoHistory.removeAt(0)
@@ -418,7 +421,7 @@ class EditorActivity : Activity() {
         }
         redoHistory.add(serializeScene())
         val previous = undoHistory.removeAt(undoHistory.lastIndex)
-        scenePreferences().edit().putString("last_scene", previous).commit()
+        scenePreferences().edit().putString(sceneStorageKey, previous).commit()
         if (restoreScene()) refreshScene()
         status.text = "UNDO • ${undoHistory.size} HISTORY STEP(S) LEFT"
     }
@@ -430,13 +433,13 @@ class EditorActivity : Activity() {
         }
         undoHistory.add(serializeScene())
         val next = redoHistory.removeAt(redoHistory.lastIndex)
-        scenePreferences().edit().putString("last_scene", next).commit()
+        scenePreferences().edit().putString(sceneStorageKey, next).commit()
         if (restoreScene()) refreshScene()
         status.text = "REDO • ${redoHistory.size} HISTORY STEP(S) LEFT"
     }
 
     private fun restoreScene(): Boolean {
-        val raw = scenePreferences().getString("last_scene", null) ?: return false
+        val raw = scenePreferences().getString(sceneStorageKey, null) ?: return false
         return try {
             val root = org.json.JSONObject(raw)
             val array = root.getJSONArray("objects")
