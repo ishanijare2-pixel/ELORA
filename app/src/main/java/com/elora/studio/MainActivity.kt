@@ -241,7 +241,7 @@ private fun HomeScreen(projects: List<String>, onCreate: () -> Unit, onOpenProje
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("START CREATING", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
-                Text("FOUNDATION 1.0", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                Text("STUDIO 1.1", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
             }
         }
         item {
@@ -315,7 +315,7 @@ private fun CreateScreen(onCreate: () -> Unit, onOpenStudio: () -> Unit) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(34.dp))
                 Text("New 3D scene", color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Create a project workspace. The interactive 3D viewport arrives in the next milestone.", color = Muted, fontSize = 13.sp)
+                Text("Create a project, then open the Filament workspace to build a scene with multiple primitive objects.", color = Muted, fontSize = 13.sp)
                 Button(onClick = onCreate, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
                     Text("Start a project")
                     Spacer(Modifier.width(8.dp))
