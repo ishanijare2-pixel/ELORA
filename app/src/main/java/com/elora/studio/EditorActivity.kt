@@ -643,8 +643,8 @@ class EditorActivity : Activity() {
             val item = objects[i]
             val c = materialColor(item.color)
             val alpha = item.opacity.coerceIn(0.1f, 1f)
-            val alphaMode = if (alpha < 0.999f) ""","alphaMode":"BLEND","doubleSided":true""" else ""
-            materials.append("""{"name":"${item.color}","alphaMode":"OPAQUE","pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}}$alphaMode""")
+            val alphaMode = if (alpha < 0.999f) "BLEND" else "OPAQUE"
+            materials.append("""{"name":"${item.color}","alphaMode":"$alphaMode","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}}""")
         }
         val sceneNodes = objects.indices.joinToString(",")
         val json = """{"asset":{"version":"2.0","generator":"ELORA"},"scene":0,"scenes":[{"nodes":[$sceneNodes]}],"nodes":[$nodes],"meshes":[$gltfMeshes],"materials":[$materials],"buffers":[{"byteLength":$binaryLength}],"bufferViews":[$views],"accessors":[$accessors]}"""
