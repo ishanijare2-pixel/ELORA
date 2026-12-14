@@ -129,6 +129,11 @@ class EditorActivity : Activity() {
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
+        root.addView(sectionLabel("AR PREVIEW  /  REAL-WORLD VIEW"))
+        root.addView(actionButton("Check AR compatibility") {
+            startActivity(Intent(this, ArPreviewActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(12) })
+
         root.addView(sectionLabel("SCENE INSPECTOR  /  LIVE STATISTICS"))
         statsPanel = TextView(this).apply {
             setTextColor(Color.rgb(225, 220, 210))
