@@ -6,53 +6,30 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Animation
-import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewInAr
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,12 +40,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF0B100E)
-private val Panel = Color(0xFF141D19)
-private val PanelRaised = Color(0xFF1B2922)
-private val Emerald = Color(0xFF72D6A0)
-private val Muted = Color(0xFF9BAFA3)
-private val Cream = Color(0xFFEAF2EC)
+private val Ink = Color(0xFF080D0B)
+private val SurfaceOne = Color(0xFF101815)
+private val SurfaceTwo = Color(0xFF17231D)
+private val SurfaceThree = Color(0xFF203229)
+private val Emerald = Color(0xFF83F0B2)
+private val EmeraldDeep = Color(0xFF3AA875)
+private val Cream = Color(0xFFF0F5F1)
+private val Muted = Color(0xFF91A49A)
+private val Hairline = Color(0xFF26372E)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,13 +58,12 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class Destination(val label: String, val icon: ImageVector)
-
 private val destinations = listOf(
     Destination("Home", Icons.Outlined.Home),
     Destination("Create", Icons.Outlined.Add),
     Destination("Assets", Icons.Outlined.Layers),
-    Destination("Projects", Icons.Outlined.Folder),
-    Destination("Studio", Icons.Outlined.Image)
+    Destination("Projects", Icons.Outlined.FolderOpen),
+    Destination("Studio", Icons.Outlined.ViewInAr)
 )
 
 @Composable
@@ -92,68 +71,32 @@ private fun EloraApp(context: Context) {
     val prefs = remember { context.getSharedPreferences("elora_projects", Context.MODE_PRIVATE) }
     val projects = remember {
         mutableStateListOf<String>().apply {
-            addAll(prefs.getStringSet("names", setOf("Welcome Project"))?.toList()?.sorted() ?: listOf("Welcome Project"))
+            addAll(prefs.getStringSet("names", setOf("Welcome Project"))?.toList()?.sorted()
+                ?: listOf("Welcome Project"))
         }
     }
     var selected by rememberSaveable { mutableStateOf("Home") }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
+    val launchEditor = { context.startActivity(Intent(context, EditorActivity::class.java)) }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(Emerald, Color(0xFF2C7652)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("E", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column {
-                        Text("ELORA", color = Cream, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                        Text("THE ART OF CREATION", color = Muted, fontSize = 8.sp, letterSpacing = 1.7.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).background(Panel),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.material3.Icon(Icons.Outlined.Settings, null, tint = Muted)
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f)) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Ink, surface = SurfaceOne, primary = Emerald,
+        onPrimary = Ink, onBackground = Cream, onSurface = Cream
+    )) {
+        Surface(Modifier.fillMaxSize(), color = Ink) {
+            Column(Modifier.fillMaxSize()) {
+                TopBrandBar()
+                Box(Modifier.weight(1f)) {
                     when (selected) {
-                        "Home" -> HomeScreen(projects, onCreate = { showCreate = true }, onOpenProjects = { selected = "Projects" })
-                        "Create" -> CreateScreen(onCreate = { showCreate = true }, onOpenStudio = { context.startActivity(Intent(context, EditorActivity::class.java)) })
-                        "Assets" -> PlaceholderScreen("Asset Library", "Your objects, materials, textures and reusable design presets will live here.", Icons.Outlined.Layers)
-                        "Projects" -> ProjectsScreen(projects, onCreate = { showCreate = true })
-                        else -> StudioScreen(onOpenStudio = { context.startActivity(Intent(context, EditorActivity::class.java)) })
+                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, launchEditor)
+                        "Create" -> CreateScreen({ showCreate = true }, launchEditor)
+                        "Assets" -> AssetsScreen()
+                        "Projects" -> ProjectsScreen(projects, { showCreate = true })
+                        else -> StudioScreen(launchEditor)
                     }
                 }
-
-                NavigationBar(containerColor = Panel) {
-                    destinations.forEach { destination ->
-                        NavigationBarItem(
-                            selected = selected == destination.label,
-                            onClick = { selected = destination.label },
-                            icon = { androidx.compose.material3.Icon(destination.icon, contentDescription = destination.label) },
-                            label = { Text(destination.label, fontSize = 10.sp) },
-                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                selectedIconColor = Emerald,
-                                selectedTextColor = Emerald,
-                                indicatorColor = PanelRaised,
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
-                            )
-                        )
-                    }
-                }
+                FloatingNavigation(selected) { selected = it }
             }
         }
     }
@@ -161,30 +104,30 @@ private fun EloraApp(context: Context) {
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { showCreate = false },
-            containerColor = PanelRaised,
-            title = { Text("New project", color = Cream) },
+            containerColor = SurfaceTwo,
+            title = { Text("New project", color = Cream, fontWeight = FontWeight.SemiBold) },
             text = {
                 OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text("Project name") },
-                    singleLine = true
+                    value = newName, onValueChange = { newName = it },
+                    label = { Text("Project name") }, singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Emerald, focusedLabelColor = Emerald,
+                        unfocusedBorderColor = Hairline, focusedTextColor = Cream,
+                        unfocusedTextColor = Cream
+                    )
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val name = newName.trim()
-                        if (name.isNotEmpty()) {
-                            projects.add(name)
-                            prefs.edit().putStringSet("names", projects.toSet()).apply()
-                            newName = ""
-                            showCreate = false
-                            selected = "Projects"
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)
-                ) { Text("Create") }
+                TextButton(onClick = {
+                    val name = newName.trim()
+                    if (name.isNotEmpty()) {
+                        projects.add(name)
+                        prefs.edit().putStringSet("names", projects.toSet()).apply()
+                        newName = ""
+                        showCreate = false
+                        selected = "Projects"
+                    }
+                }) { Text("Create project", color = Emerald, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showCreate = false; newName = "" }) {
@@ -196,192 +139,356 @@ private fun EloraApp(context: Context) {
 }
 
 @Composable
-private fun HomeScreen(projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+private fun TopBrandBar() {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 18.dp, bottom = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("YOUR CREATIVE SPACE", color = Emerald, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-                Text("Make something\nextraordinary.", color = Cream, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
-                Text("A new dimension for your ideas.", color = Muted, fontSize = 14.sp)
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(15.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFB7FFD0), EmeraldDeep))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("E", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("ELORA", color = Cream, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Text("THE ART OF CREATION", color = Muted, fontSize = 8.sp, letterSpacing = 1.65.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(SurfaceOne)
+                .border(1.dp, Hairline, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Outlined.Settings, null, tint = Muted, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
+@Composable
+private fun FloatingNavigation(selected: String, onSelect: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 7.dp, bottom = 12.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFF111A15))
+            .border(1.dp, Hairline, RoundedCornerShape(24.dp))
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        destinations.forEach { item ->
+            val active = selected == item.label
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                    .background(if (active) SurfaceThree else Color.Transparent)
+                    .clickable { onSelect(item.label) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(item.icon, null, tint = if (active) Emerald else Muted, modifier = Modifier.size(19.dp))
+                Text(item.label, color = if (active) Emerald else Muted, fontSize = 9.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
             }
         }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = PanelRaised)) {
-                Box(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(Color(0xFF203C2E), Color(0xFF111A15))))
-                        .padding(22.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(27.dp))
-                            Spacer(Modifier.width(9.dp))
-                            Text("ELORA STUDIO", color = Emerald, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text("Your next idea\nstarts in 3D.", color = Cream, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Create a project and begin shaping your first scene.", color = Muted, fontSize = 13.sp)
-                        Button(
-                            onClick = onCreate,
-                            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            androidx.compose.material3.Icon(Icons.Outlined.Add, null)
-                            Spacer(Modifier.width(7.dp))
-                            Text("Create project", fontWeight = FontWeight.Bold)
-                        }
+    }
+}
+
+@Composable
+private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 21.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(19.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun Eyebrow(text: String) {
+    Text(text.uppercase(), color = Emerald, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun SectionHeading(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
+        Spacer(Modifier.weight(1f))
+        if (action != null && onAction != null) {
+            Text(action, color = Emerald, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { onAction() }.padding(5.dp))
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: () -> Unit
+) {
+    PageColumn {
+        Spacer(Modifier.height(3.dp))
+        Eyebrow("Your creative universe")
+        Text("Ideas, meet\na new dimension.", color = Cream, fontSize = 34.sp,
+            lineHeight = 39.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.1).sp)
+        Text("Shape what you imagine.", color = Muted, fontSize = 14.sp)
+
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF254A37), Color(0xFF14251C), Color(0xFF101713))))
+                .border(1.dp, Color(0xFF365C46), RoundedCornerShape(28.dp))
+                .padding(21.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x333FFFA0)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(19.dp))
                     }
+                    Spacer(Modifier.width(9.dp))
+                    Eyebrow("ELORA / 3D STUDIO")
+                    Spacer(Modifier.weight(1f))
+                    Text("01", color = Color(0xFF9AC7AA), fontSize = 11.sp, letterSpacing = 1.sp)
+                }
+                Text("Bring your vision\nto life in 3D.", color = Cream, fontSize = 27.sp,
+                    lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp)
+                Text("Build scenes, arrange objects and explore form in an interactive workspace.",
+                    color = Color(0xFFB2C9BA), fontSize = 12.sp, lineHeight = 18.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onOpenStudio,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink),
+                        contentPadding = PaddingValues(horizontal = 17.dp, vertical = 11.dp)
+                    ) {
+                        Text("Open studio", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Spacer(Modifier.width(7.dp))
+                        Icon(Icons.Outlined.ArrowOutward, null, modifier = Modifier.size(15.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text("or start a project", color = Color(0xFFC3D6CA), fontSize = 11.sp,
+                        modifier = Modifier.clickable { onCreate() })
                 }
             }
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("START CREATING", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Spacer(Modifier.weight(1f))
-                Text("STUDIO 1.1", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+
+        SectionHeading("Create something new")
+        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            ActionTile("3D scene", "Start from zero", Icons.Outlined.ViewInAr,
+                Modifier.weight(1f), onOpenStudio)
+            ActionTile("New project", "Organise an idea", Icons.Outlined.Add,
+                Modifier.weight(1f), onCreate)
+        }
+
+        SectionHeading("Recent projects", "View all", onOpenProjects)
+        if (projects.isEmpty()) {
+            EmptyState("No projects yet", "Your next creation can start here.", Icons.Outlined.FolderOpen)
+        } else {
+            projects.take(3).forEachIndexed { index, project ->
+                ProjectRow(project, index)
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile("3D Objects", "Primitive library", Icons.Outlined.ViewInAr, Modifier.weight(1f))
-                QuickTile("Materials", "Surface presets", Icons.Outlined.AutoAwesome, Modifier.weight(1f))
-            }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("RECENT PROJECTS", color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpenProjects) { Text("See all", color = Emerald) }
-            }
-        }
-        if (projects.isEmpty()) item { Text("Your projects will appear here.", color = Muted) }
-        else items(projects.take(3)) { project -> ProjectRow(project) }
-        item { Spacer(Modifier.height(10.dp)) }
+        Spacer(Modifier.height(5.dp))
     }
 }
 
 @Composable
-private fun QuickTile(title: String, subtitle: String, icon: ImageVector, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Icon(icon, null, tint = Emerald, modifier = Modifier.size(22.dp))
-            Text(title, color = Cream, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(subtitle, color = Muted, fontSize = 11.sp)
+private fun ActionTile(title: String, subtitle: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(21.dp)).background(SurfaceOne)
+            .border(1.dp, Hairline, RoundedCornerShape(21.dp))
+            .clickable { onClick() }.padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Box(Modifier.size(35.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceThree),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Emerald, modifier = Modifier.size(19.dp))
         }
+        Text(title, color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, color = Muted, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Your projects", color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text("A home for every idea you shape.", color = Muted, fontSize = 14.sp)
-        Button(onClick = onCreate, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
-            androidx.compose.material3.Icon(Icons.Outlined.Add, null)
-            Spacer(Modifier.width(7.dp))
-            Text("New project")
+private fun ProjectRow(name: String, index: Int) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceOne)
+            .border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(SurfaceThree, Color(0xFF17241D)))),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(22.dp))
         }
-        if (projects.isEmpty()) Text("No projects yet.", color = Muted)
-        projects.forEach { ProjectRow(it) }
-    }
-}
-
-@Composable
-private fun ProjectRow(name: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(PanelRaised), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, color = Cream, fontWeight = FontWeight.SemiBold)
-                Text("3D project • Local", color = Muted, fontSize = 11.sp)
-            }
-            androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(name, color = Cream, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Local project  ·  0${index + 1}", color = Muted, fontSize = 10.sp)
         }
+        Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(19.dp))
     }
 }
 
 @Composable
 private fun CreateScreen(onCreate: () -> Unit, onOpenStudio: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Create", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-        Text("Start with a blank canvas. Your tools will grow as your project evolves.", color = Muted, fontSize = 14.sp)
-        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(34.dp))
-                Text("New 3D scene", color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Create a project, then open the Filament workspace to build a scene with multiple primitive objects.", color = Muted, fontSize = 13.sp)
-                Button(onClick = onCreate, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
-                    Text("Start a project")
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.material3.Icon(Icons.Outlined.ArrowForward, null)
+    PageColumn {
+        Eyebrow("Creation suite")
+        Text("Make it real.", color = Cream, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.8).sp)
+        Text("Choose a starting point for your next 3D idea.", color = Muted, fontSize = 13.sp)
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF1E3D2C), SurfaceOne)))
+                .border(1.dp, Color(0xFF315540), RoundedCornerShape(25.dp)).padding(20.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Eyebrow("01 / Workspace")
+                Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(31.dp))
+                Text("3D creation workspace", color = Cream, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text("Add and arrange objects, adjust transforms and explore material presets in the live viewport.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(onClick = onOpenStudio, shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+                    Text("Enter workspace", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.Outlined.ArrowOutward, null, modifier = Modifier.size(15.dp))
                 }
             }
         }
-        Button(onClick = onOpenStudio, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null)
+        SectionHeading("Build your workflow")
+        FeatureRow("Start a project", "Create a named space for your work", Icons.Outlined.Add, onCreate)
+        FeatureRow("Object library", "Explore the current primitive toolkit", Icons.Outlined.GridView, onOpenStudio)
+        FeatureRow("Surface presets", "Apply a look to selected objects", Icons.Outlined.AutoAwesome, onOpenStudio)
+        FeatureRow("Scene workspace", "Arrange and refine your composition", Icons.Outlined.Layers, onOpenStudio)
+    }
+}
+
+@Composable
+private fun AssetsScreen() {
+    PageColumn {
+        Eyebrow("Your creative resources")
+        Text("Asset library", color = Cream, fontSize = 31.sp, fontWeight = FontWeight.SemiBold)
+        Text("A home for reusable elements as the library grows.", color = Muted, fontSize = 13.sp)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(SurfaceOne)
+                .border(1.dp, Hairline, RoundedCornerShape(15.dp)).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Search assets", color = Muted, fontSize = 12.sp)
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All assets", "Objects", "Materials", "Textures").forEachIndexed { i, label ->
+                Box(Modifier.clip(CircleShape)
+                    .background(if (i == 0) SurfaceThree else SurfaceOne)
+                    .border(1.dp, if (i == 0) EmeraldDeep else Hairline, CircleShape)
+                    .padding(horizontal = 15.dp, vertical = 9.dp)) {
+                    Text(label, color = if (i == 0) Emerald else Muted, fontSize = 11.sp)
+                }
+            }
+        }
+        EmptyState("Your library starts here", "Saved objects, materials and reusable assets will appear in this space. The asset browser is being built next.",
+            Icons.Outlined.Layers)
+    }
+}
+
+@Composable
+private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit) {
+    PageColumn {
+        Eyebrow("Your workspace")
+        Text("Projects", color = Cream, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text("Every idea, gathered in one place.", color = Muted, fontSize = 13.sp)
+        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink),
+            contentPadding = PaddingValues(vertical = 13.dp)) {
+            Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Open 3D workspace", fontWeight = FontWeight.Bold)
+            Text("Create project", fontWeight = FontWeight.Bold)
         }
-        FeatureLine("Object tools", "Primitive shapes and transforms", Icons.Outlined.ViewInAr)
-        FeatureLine("Materials", "Colours, surfaces and textures", Icons.Outlined.AutoAwesome)
-        FeatureLine("Studio", "Lighting, cameras and renders", Icons.Outlined.LightMode)
-        FeatureLine("Animation", "Keyframes and motion tools", Icons.Outlined.Animation)
+        SectionHeading("All projects")
+        if (projects.isEmpty()) {
+            EmptyState("Nothing here yet", "Create your first project to get started.", Icons.Outlined.FolderOpen)
+        } else {
+            projects.forEachIndexed { index, name -> ProjectRow(name, index) }
+        }
     }
 }
-
-@Composable
-private fun FeatureLine(title: String, subtitle: String, icon: ImageVector) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Panel), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(icon, null, tint = Emerald)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Cream, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = Muted, fontSize = 11.sp)
-        }
-        androidx.compose.material3.Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, description: String, icon: ImageVector) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(74.dp).clip(RoundedCornerShape(22.dp)).background(PanelRaised), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(icon, null, tint = Emerald, modifier = Modifier.size(34.dp))
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(title, color = Cream, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
-        Spacer(Modifier.height(18.dp))
-        Text("COMING IN A FUTURE BUILD", color = Emerald, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
 
 @Composable
 private fun StudioScreen(onOpenStudio: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("ELORA Studio", color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text("A real-time 3D viewport powered by Filament.", color = Muted, fontSize = 14.sp)
-        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(36.dp))
-                Text("3D Workspace", color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Open the interactive viewport to orbit around a rendered 3D object.", color = Muted, fontSize = 13.sp)
-                Button(onClick = onOpenStudio, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
-                    Text("Launch workspace")
-                    Spacer(Modifier.width(8.dp))
-                    androidx.compose.material3.Icon(Icons.Outlined.ArrowForward, null)
+    PageColumn {
+        Eyebrow("Real-time 3D")
+        Text("Studio", color = Cream, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text("Your space to shape, arrange and refine.", color = Muted, fontSize = 13.sp)
+        Box(
+            Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(25.dp))
+                .background(Brush.radialGradient(listOf(Color(0xFF315A42), Color(0xFF18251D), Ink)))
+                .border(1.dp, Hairline, RoundedCornerShape(25.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size(74.dp).clip(CircleShape).background(Color(0x3329D981))
+                    .border(1.dp, Color(0x664CE69B), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(37.dp))
                 }
+                Eyebrow("Filament powered viewport")
+                Text("A new dimension awaits.", color = Cream, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        Button(onClick = onOpenStudio, modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(15.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink),
+            contentPadding = PaddingValues(vertical = 14.dp)) {
+            Text("Launch 3D workspace", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Outlined.ArrowOutward, null, modifier = Modifier.size(16.dp))
+        }
+        SectionHeading("Workspace capabilities")
+        FeatureRow("Scene hierarchy", "Select and manage scene objects", Icons.Outlined.Layers, onOpenStudio)
+        FeatureRow("Transform controls", "Move, rotate and scale on each axis", Icons.Outlined.GridView, onOpenStudio)
+        FeatureRow("Material presets", "Apply a finish to your selection", Icons.Outlined.AutoAwesome, onOpenStudio)
+    }
+}
+
+@Composable
+private fun FeatureRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(SurfaceOne)
+            .border(1.dp, Hairline, RoundedCornerShape(17.dp))
+            .clickable { onClick() }.padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(SurfaceThree),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Emerald, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Cream, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+        Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, description: String, icon: ImageVector) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
+            .background(SurfaceOne).border(1.dp, Hairline, RoundedCornerShape(23.dp))
+            .padding(horizontal = 22.dp, vertical = 27.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceThree),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Emerald, modifier = Modifier.size(25.dp))
+        }
+        Text(title, color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(description, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
