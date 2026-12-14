@@ -43,7 +43,8 @@ private data class SceneObject(
     var textureUri: String? = null,
     var visible: Boolean = true,
     var locked: Boolean = false,
-    var groupName: String? = null
+    var groupName: String? = null,
+    var meshDetail: Int = 1
 )
 
 class EditorActivity : Activity() {
@@ -188,6 +189,19 @@ class EditorActivity : Activity() {
         root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane", "＋ Torus", "＋ Capsule")) {
             addObject(it.removePrefix("＋ "))
         })
+
+        root.addView(sectionLabel("MESH EDITOR  /  GEOMETRY DENSITY"))
+        root.addView(TextView(this).apply {
+            text = "Subdivide the selected mesh to add geometric detail. Higher levels increase polygon count."
+            setTextColor(Color.rgb(170, 166, 158))
+            textSize = 10f
+            setPadding(dp(3), 0, dp(3), dp(7))
+        })
+        root.addView(buttonStrip(listOf("Density 1", "Density 2", "Density 3")) { option ->
+            setSelectedMeshDetail(option.substringAfter("Density ").toInt())
+        })
+        root.addView(actionButton("Reset mesh density") { setSelectedMeshDetail(1) },
+            LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(3); bottomMargin = dp(5) })
 
         root.addView(sectionLabel("OBJECT ACTIONS"))
         val actions = LinearLayout(this).apply {
@@ -543,6 +557,7 @@ class EditorActivity : Activity() {
             obj.put("visible", item.visible)
             obj.put("locked", item.locked)
             obj.put("groupName", item.groupName)
+            obj.put("meshDetail", item.meshDetail)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -619,7 +634,8 @@ class EditorActivity : Activity() {
                     obj.optString("textureUri", "").takeIf { it.isNotBlank() },
                     obj.optBoolean("visible", true),
                     obj.optBoolean("locked", false),
-                    obj.optString("groupName", "").takeIf { it.isNotBlank() }
+                    obj.optString("groupName", "").takeIf { it.isNotBlank() },
+                    obj.optInt("meshDetail", 1).coerceIn(1, 3)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -832,6 +848,17 @@ class EditorActivity : Activity() {
         sceneObjects.add(item)
         selectedId = item.id
         refreshScene()
+    }
+
+    private fun setSelectedMeshDetail(level: Int) {
+        val item = selectedObject ?: return
+        if (item.locked) {
+            status.text = "OBJECT LOCKED • UNLOCK TO EDIT MESH"
+            return
+        }
+        item.meshDetail = level.coerceIn(1, 3)
+        refreshScene()
+        status.text = "MESH DENSITY ${item.meshDetail} • ${item.name.uppercase()}"
     }
 
     private fun duplicateSelected() {
@@ -1056,7 +1083,7 @@ class EditorActivity : Activity() {
     )
 
     private fun createSceneGlb(objects: List<SceneObject>): ByteBuffer {
-        val meshes = objects.map { item -> makeMesh(item.shape, 1f) }
+        val meshes = objects.map { item -> makeMesh(item.shape, 1f, item.meshDetail) }
         val chunks = mutableListOf<ByteArray>()
         val meshInfo = mutableListOf<String>()
         val textureOffsets = MutableList<Int?>(objects.size) { null }
@@ -1196,7 +1223,7 @@ class EditorActivity : Activity() {
         }
     }
 
-    private fun makeMesh(shape: String, scale: Float): MeshData {
+    private fun makeMesh(shape: String, scale: Float, detail: Int = 1): MeshData {
         val mesh = MeshData()
         fun triangle(a: FloatArray, b: FloatArray, c: FloatArray) {
             val ux = b[0]-a[0]; val uy = b[1]-a[1]; val uz = b[2]-a[2]
@@ -1317,6 +1344,51 @@ class EditorActivity : Activity() {
                     if(shape=="Cylinder") triangle(floatArrayOf(0f,1f,0f),t1,t2)
                 }
             }
+        }
+        repeat((detail.coerceIn(1, 3)) - 1) {
+            val refined = MeshData()
+            fun vertex(position: FloatArray, normal: FloatArray, uv: FloatArray): FloatArray =
+                floatArrayOf(position[0], position[1], position[2], normal[0], normal[1], normal[2], uv[0], uv[1])
+            fun midpoint(a: FloatArray, b: FloatArray): FloatArray {
+                val nx = a[3] + b[3]
+                val ny = a[4] + b[4]
+                val nz = a[5] + b[5]
+                val length = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(0.00001f)
+                return floatArrayOf(
+                    (a[0] + b[0]) * 0.5f, (a[1] + b[1]) * 0.5f, (a[2] + b[2]) * 0.5f,
+                    nx / length, ny / length, nz / length,
+                    (a[6] + b[6]) * 0.5f, (a[7] + b[7]) * 0.5f
+                )
+            }
+            fun emit(a: FloatArray, b: FloatArray, c: FloatArray) {
+                listOf(a, b, c).forEach { v ->
+                    refined.positions.add(v[0]); refined.positions.add(v[1]); refined.positions.add(v[2])
+                    refined.normals.add(v[3]); refined.normals.add(v[4]); refined.normals.add(v[5])
+                    refined.texcoords.add(v[6]); refined.texcoords.add(v[7])
+                    refined.indices.add(refined.indices.size.toShort())
+                }
+            }
+            for (i in mesh.positions.indices step 9) {
+                val vertices = (0..2).map { corner ->
+                    val p = i + corner * 3
+                    val uv = (i / 3 + corner) * 2
+                    vertex(
+                        floatArrayOf(mesh.positions[p], mesh.positions[p + 1], mesh.positions[p + 2]),
+                        floatArrayOf(mesh.normals[p], mesh.normals[p + 1], mesh.normals[p + 2]),
+                        floatArrayOf(mesh.texcoords[uv], mesh.texcoords[uv + 1])
+                    )
+                }
+                val a = vertices[0]; val b = vertices[1]; val c = vertices[2]
+                val ab = midpoint(a, b); val bc = midpoint(b, c); val ca = midpoint(c, a)
+                emit(a, ab, ca)
+                emit(ab, b, bc)
+                emit(ca, bc, c)
+                emit(ab, bc, ca)
+            }
+            mesh.positions.clear(); mesh.positions.addAll(refined.positions)
+            mesh.normals.clear(); mesh.normals.addAll(refined.normals)
+            mesh.texcoords.clear(); mesh.texcoords.addAll(refined.texcoords)
+            mesh.indices.clear(); mesh.indices.addAll(refined.indices)
         }
         return mesh
     }
