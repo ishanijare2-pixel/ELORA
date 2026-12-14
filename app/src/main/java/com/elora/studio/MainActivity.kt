@@ -40,15 +40,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF080D0B)
-private val SurfaceOne = Color(0xFF101815)
-private val SurfaceTwo = Color(0xFF17231D)
-private val SurfaceThree = Color(0xFF203229)
-private val Emerald = Color(0xFF83F0B2)
-private val EmeraldDeep = Color(0xFF3AA875)
-private val Cream = Color(0xFFF0F5F1)
-private val Muted = Color(0xFF91A49A)
-private val Hairline = Color(0xFF26372E)
+private val Ink = Color(0xFF171819)
+private val SurfaceOne = Color(0xFF222326)
+private val SurfaceTwo = Color(0xFF2B2C2F)
+private val SurfaceThree = Color(0xFF38393C)
+private val Emerald = Color(0xFFC1B49E)
+private val EmeraldDeep = Color(0xFF9B907E)
+private val Cream = Color(0xFFF2EFE8)
+private val Muted = Color(0xFFAAA69E)
+private val Hairline = Color(0xFF45464A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,7 +146,7 @@ private fun TopBrandBar() {
     ) {
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(15.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFB7FFD0), EmeraldDeep))),
+                .background(Brush.linearGradient(listOf(Color(0xFFE0D6C7), EmeraldDeep))),
             contentAlignment = Alignment.Center
         ) {
             Text("E", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Black)
@@ -172,7 +172,7 @@ private fun FloatingNavigation(selected: String, onSelect: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 7.dp, bottom = 12.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF111A15))
+            .background(Color(0xFF202124))
             .border(1.dp, Hairline, RoundedCornerShape(24.dp))
             .padding(horizontal = 4.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -236,25 +236,25 @@ private fun HomeScreen(
 
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF254A37), Color(0xFF14251C), Color(0xFF101713))))
-                .border(1.dp, Color(0xFF365C46), RoundedCornerShape(28.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF45413A), Color(0xFF292A2D), Color(0xFF222326))))
+                .border(1.dp, Color(0xFF625B50), RoundedCornerShape(28.dp))
                 .padding(21.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x333FFFA0)),
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x33C1B49E)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(19.dp))
                     }
                     Spacer(Modifier.width(9.dp))
                     Eyebrow("ELORA / 3D STUDIO")
                     Spacer(Modifier.weight(1f))
-                    Text("01", color = Color(0xFF9AC7AA), fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text("01", color = Color(0xFFB9AA91), fontSize = 11.sp, letterSpacing = 1.sp)
                 }
                 Text("Bring your vision\nto life in 3D.", color = Cream, fontSize = 27.sp,
                     lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp)
                 Text("Build scenes, arrange objects and explore form in an interactive workspace.",
-                    color = Color(0xFFB2C9BA), fontSize = 12.sp, lineHeight = 18.sp)
+                    color = Color(0xFFC4BEB3), fontSize = 12.sp, lineHeight = 18.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Button(
                         onClick = onOpenStudio,
@@ -267,7 +267,7 @@ private fun HomeScreen(
                         Icon(Icons.Outlined.ArrowOutward, null, modifier = Modifier.size(15.dp))
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text("or start a project", color = Color(0xFFC3D6CA), fontSize = 11.sp,
+                    Text("or start a project", color = Color(0xFFD1C9BC), fontSize = 11.sp,
                         modifier = Modifier.clickable { onCreate() })
                 }
             }
@@ -318,7 +318,7 @@ private fun ProjectRow(name: String, index: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(SurfaceThree, Color(0xFF17241D)))),
+            .background(Brush.linearGradient(listOf(SurfaceThree, Color(0xFF303134)))),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(22.dp))
         }
@@ -340,8 +340,8 @@ private fun CreateScreen(onCreate: () -> Unit, onOpenStudio: () -> Unit) {
         Text("Choose a starting point for your next 3D idea.", color = Muted, fontSize = 13.sp)
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF1E3D2C), SurfaceOne)))
-                .border(1.dp, Color(0xFF315540), RoundedCornerShape(25.dp)).padding(20.dp)
+                .background(Brush.linearGradient(listOf(Color(0xFF343538), SurfaceOne)))
+                .border(1.dp, Color(0xFF5B554B), RoundedCornerShape(25.dp)).padding(20.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Eyebrow("01 / Workspace")
@@ -426,13 +426,13 @@ private fun StudioScreen(onOpenStudio: () -> Unit) {
         Text("Your space to shape, arrange and refine.", color = Muted, fontSize = 13.sp)
         Box(
             Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(25.dp))
-                .background(Brush.radialGradient(listOf(Color(0xFF315A42), Color(0xFF18251D), Ink)))
+                .background(Brush.radialGradient(listOf(Color(0xFF5B554B), Color(0xFF292A2D), Ink)))
                 .border(1.dp, Hairline, RoundedCornerShape(25.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(Modifier.size(74.dp).clip(CircleShape).background(Color(0x3329D981))
-                    .border(1.dp, Color(0x664CE69B), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(74.dp).clip(CircleShape).background(Color(0x33C1B49E))
+                    .border(1.dp, Color(0x66C1B49E), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(37.dp))
                 }
                 Eyebrow("Filament powered viewport")
