@@ -3,6 +3,8 @@ package com.elora.studio
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.Choreographer
 import android.view.Gravity
@@ -37,7 +39,8 @@ private data class SceneObject(
     var scaleZ: Float = 1f,
     var metallic: Float = 0.22f,
     var roughness: Float = 0.32f,
-    var opacity: Float = 1f
+    var opacity: Float = 1f,
+    var textureUri: String? = null
 )
 
 class EditorActivity : Activity() {
@@ -169,6 +172,12 @@ class EditorActivity : Activity() {
         })
         root.addView(actionButton("Custom colour  /  HEX") { chooseCustomColor() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(sectionLabel("IMAGE TEXTURE"))
+        root.addView(actionButton("Import image texture") { importTexture() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(5) })
+        root.addView(actionButton("Remove object texture") {
+            selectedObject?.let { it.textureUri = null; refreshScene(); status.text = "IMAGE TEXTURE REMOVED" }
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         root.addView(sectionLabel("SURFACE FINISH"))
         root.addView(buttonStrip(listOf("Matte", "Satin", "Polished", "Chrome", "Glass")) { finish ->
             selectedObject?.let { item ->
@@ -225,6 +234,45 @@ class EditorActivity : Activity() {
         refreshScene()
     }
 
+    private val textureRequestCode = 7412
+
+    private fun importTexture() {
+        if (selectedObject == null) return
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, textureRequestCode)
+    }
+
+    @Deprecated("Deprecated in Android, retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != textureRequestCode || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val mime = contentResolver.getType(uri)
+            if (mime !in listOf("image/png", "image/jpeg")) {
+                status.text = "PLEASE CHOOSE A PNG OR JPEG IMAGE"
+                return
+            }
+            val size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            if (size > 12L * 1024L * 1024L) {
+                status.text = "IMAGE TOO LARGE • MAXIMUM 12 MB"
+                return
+            }
+            selectedObject?.let {
+                it.textureUri = uri.toString()
+                refreshScene()
+                status.text = "IMAGE TEXTURE ADDED • ${it.name.uppercase()}"
+            }
+        } catch (_: Exception) {
+            status.text = "COULD NOT ACCESS THAT IMAGE"
+        }
+    }
+
     private fun scenePreferences() = getSharedPreferences("elora_scene_storage", MODE_PRIVATE)
 
     private fun serializeScene(): String {
@@ -247,6 +295,7 @@ class EditorActivity : Activity() {
             obj.put("metallic", item.metallic.toDouble())
             obj.put("roughness", item.roughness.toDouble())
             obj.put("opacity", item.opacity.toDouble())
+            obj.put("textureUri", item.textureUri)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -319,7 +368,8 @@ class EditorActivity : Activity() {
                     obj.optDouble("scaleZ", 1.0).toFloat().coerceIn(0.1f, 4f),
                     obj.optDouble("metallic", 0.22).toFloat().coerceIn(0f, 1f),
                     obj.optDouble("roughness", 0.32).toFloat().coerceIn(0.05f, 1f),
-                    obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f)
+                    obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f),
+                    obj.optString("textureUri", "").takeIf { it.isNotBlank() }
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -583,6 +633,9 @@ class EditorActivity : Activity() {
         val meshes = objects.map { item -> makeMesh(item.shape, 1f) }
         val chunks = mutableListOf<ByteArray>()
         val meshInfo = mutableListOf<String>()
+        val textureOffsets = MutableList<Int?>(objects.size) { null }
+        val textureLengths = MutableList<Int?>(objects.size) { null }
+        val textureMimes = MutableList<String?>(objects.size) { null }
         var offset = 0
         meshes.forEachIndexed { index, mesh ->
             val pos = ByteBuffer.allocate(mesh.positions.size * 4).order(ByteOrder.LITTLE_ENDIAN)
@@ -613,6 +666,25 @@ class EditorActivity : Activity() {
                 """{"posOffset":$posOffset,"posLength":${posBytes.size},"normOffset":$normOffset,"normLength":${normBytes.size},"idxOffset":$idxOffset,"idxLength":${idxBytes.size},"vertices":${mesh.positions.size / 3},"indices":${mesh.indices.size},"min":[${minV[0]},${minV[1]},${minV[2]}],"max":[${maxV[0]},${maxV[1]},${maxV[2]}]}"""
             )
         }
+        objects.forEachIndexed { index, item ->
+            val uriText = item.textureUri ?: return@forEachIndexed
+            try {
+                val uri = Uri.parse(uriText)
+                val mime = contentResolver.getType(uri)
+                if (mime !in listOf("image/png", "image/jpeg")) return@forEachIndexed
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@forEachIndexed
+                if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) return@forEachIndexed
+                val padding = (4 - (offset % 4)) % 4
+                if (padding > 0) { chunks.add(ByteArray(padding)); offset += padding }
+                textureOffsets[index] = offset
+                textureLengths[index] = bytes.size
+                textureMimes[index] = mime
+                chunks.add(bytes)
+                offset += bytes.size
+            } catch (_: Exception) {
+                item.textureUri = null
+            }
+        }
         val binaryLength = (offset + 3) and 3.inv()
         val binary = ByteBuffer.allocate(binaryLength).order(ByteOrder.LITTLE_ENDIAN)
         chunks.forEach(binary::put)
@@ -623,6 +695,10 @@ class EditorActivity : Activity() {
         val gltfMeshes = StringBuilder()
         val nodes = StringBuilder()
         val materials = StringBuilder()
+        val images = StringBuilder()
+        val textures = StringBuilder()
+        val textureIndexByObject = MutableList<Int?>(objects.size) { null }
+        var textureCount = 0
         meshInfo.forEachIndexed { i, info ->
             val values = org.json.JSONObject(info)
             if (i > 0) { views.append(","); accessors.append(","); gltfMeshes.append(","); nodes.append(","); materials.append(",") }
@@ -657,10 +733,26 @@ class EditorActivity : Activity() {
             val c = materialColor(item.color)
             val alpha = item.opacity.coerceIn(0.1f, 1f)
             val alphaMode = if (alpha < 0.999f) "BLEND" else "OPAQUE"
-            materials.append("""{"name":"${item.color}","alphaMode":"$alphaMode","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}}""")
+            val textureOffset = textureOffsets[i]
+            val textureLength = textureLengths[i]
+            val textureMime = textureMimes[i]
+            val texturePart = if (textureOffset != null && textureLength != null && textureMime != null) {
+                val imageViewIndex = objects.size * 3 + textureCount
+                val imageIndex = textureCount
+                if (views.isNotEmpty()) views.append(",")
+                views.append("""{"buffer":0,"byteOffset":$textureOffset,"byteLength":$textureLength}""")
+                if (images.isNotEmpty()) { images.append(","); textures.append(",") }
+                images.append("""{"bufferView":$imageViewIndex,"mimeType":"$textureMime"}""")
+                textures.append("""{"sampler":0,"source":$imageIndex}""")
+                textureIndexByObject[i] = imageIndex
+                textureCount++
+                ""","baseColorTexture":{"index":$imageIndex}""
+            } else ""
+            materials.append("""{"name":"${item.color}","alphaMode":"$alphaMode","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}$texturePart}""")
         }
         val sceneNodes = objects.indices.joinToString(",")
-        val json = """{"asset":{"version":"2.0","generator":"ELORA"},"scene":0,"scenes":[{"nodes":[$sceneNodes]}],"nodes":[$nodes],"meshes":[$gltfMeshes],"materials":[$materials],"buffers":[{"byteLength":$binaryLength}],"bufferViews":[$views],"accessors":[$accessors]}"""
+        val textureJson = if (textureCount > 0) ""","images":[$images],"textures":[$textures],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497}]""" else ""
+        val json = """{"asset":{"version":"2.0","generator":"ELORA"},"scene":0,"scenes":[{"nodes":[$sceneNodes]}],"nodes":[$nodes],"meshes":[$gltfMeshes],"materials":[$materials],"buffers":[{"byteLength":$binaryLength}],"bufferViews":[$views],"accessors":[$accessors]$textureJson}"""
             .toByteArray(Charsets.UTF_8)
         val jsonLength = (json.size + 3) and 3.inv()
         val total = 12 + 8 + jsonLength + 8 + binaryLength
