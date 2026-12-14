@@ -50,6 +50,7 @@ class EditorActivity : Activity() {
     private lateinit var surfaceView: SurfaceView
     private lateinit var modelViewer: ModelViewer
     private lateinit var status: TextView
+    private lateinit var statsPanel: TextView
     private lateinit var objectStrip: LinearLayout
     private val choreographer = Choreographer.getInstance()
     private var running = false
@@ -123,6 +124,15 @@ class EditorActivity : Activity() {
             background = pillBackground(0xFF2B2C2F.toInt(), 14)
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        root.addView(sectionLabel("SCENE INSPECTOR  /  LIVE STATISTICS"))
+        statsPanel = TextView(this).apply {
+            setTextColor(Color.rgb(225, 220, 210))
+            textSize = 11f
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = pillBackground(0xFF2B2C2F.toInt(), 14)
+        }
+        root.addView(statsPanel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
         surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.rgb(34, 35, 38)) }
         root.addView(surfaceView, LinearLayout.LayoutParams(-1, dp(290)).apply {
@@ -889,6 +899,13 @@ class EditorActivity : Activity() {
         val item = selectedObject
         status.text = if (item == null) "SCENE EMPTY" else
             "${if (item.visible) "VISIBLE" else "HIDDEN"} • ${item.name.uppercase()} • ${item.shape.uppercase()} • POS ${"%.1f".format(item.x)},${"%.1f".format(item.y)},${"%.1f".format(item.z)} • ROT ${"%.0f".format(item.rotationX)},${"%.0f".format(item.rotationY)},${"%.0f".format(item.rotationZ)} • ${sceneObjects.size} OBJECT(S)"
+        if (::statsPanel.isInitialized) {
+            val visibleCount = sceneObjects.count { it.visible }
+            val hiddenCount = sceneObjects.size - visibleCount
+            val details = if (item == null) "No object selected" else
+                "Selected: ${item.name} / ${item.shape}\nMaterial: ${item.color} • Metallic ${"%.2f".format(item.metallic)} • Roughness ${"%.2f".format(item.roughness)}\nOpacity: ${"%.0f".format(item.opacity * 100)}% • Scale ${"%.2f".format(item.scaleX)}, ${"%.2f".format(item.scaleY)}, ${"%.2f".format(item.scaleZ)}"
+            statsPanel.text = "OBJECTS  ${sceneObjects.size}    VISIBLE  $visibleCount    HIDDEN  $hiddenCount\n$details"
+        }
     }
 
     private fun refreshScene() {
