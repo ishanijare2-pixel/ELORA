@@ -3,28 +3,30 @@
 
 ELORA is an Android 3D creation studio built with Kotlin, Jetpack Compose and Google Filament. Its goal is to grow into a practical workspace for creating, editing, presenting and exporting 3D designs.
 
-## Implemented foundation
+## Implemented
 - Premium Obsidian + Emerald interface
 - Home, Create, Assets, Projects and Studio navigation
 - Locally remembered project names
-- Filament-powered interactive 3D viewport
-- Orbit / pan / zoom interaction through the viewport
+- Filament-powered interactive 3D viewport with orbit / pan / zoom touch handling
 - Procedural primitive library: cube, sphere, cylinder, cone and plane
-- Uniform scale controls for the active primitive
+- Multi-object scene generation with separate scene nodes and material assignments
+- Scene hierarchy strip for selecting objects
+- Add, duplicate, rename and delete scene objects
+- Uniform scale controls for the selected object
 - Five material colour presets: Emerald, Ivory, Ocean, Rose and Gold
+- Reset scene action
 - GitHub Actions debug APK workflow
 
-## Development roadmap
-1. Multi-object scenes, object selection and duplication
-2. Move and rotate transforms, plus per-axis scaling
-3. Scene hierarchy, groups and layers
+## Next development milestones
+1. Move and rotate transforms, plus per-axis scaling and object positioning
+2. Persistent scene files, autosave and undo/redo
+3. Scene hierarchy panel with grouping and ordering
 4. Editable material properties and texture support
-5. Persistent scene files, autosave and undo/redo
-6. Import and export workflows for supported 3D formats
-7. Lighting, camera controls and rendering presets
-8. Animation timeline and keyframes
-9. Product presentation tools and advanced viewport options
-10. Performance, accessibility, onboarding and release packaging
+5. Import and export workflows for supported 3D formats
+6. Lighting, camera controls and rendering presets
+7. Animation timeline and keyframes
+8. Product presentation tools and advanced viewport options
+9. Performance, accessibility, onboarding and release packaging
 
 ## Technology
 - Kotlin
@@ -36,7 +38,7 @@ ELORA is an Android 3D creation studio built with Kotlin, Jetpack Compose and Go
 GitHub Actions builds a debug APK on pushes to the main branch and can also be started manually from the Actions tab.
 
 ## Development status
-This is an actively developed early-stage studio. The current editor displays one procedural primitive at a time and provides uniform scaling and material colour presets. Project names are stored locally, but editable 3D scenes are not yet persisted. Multi-object editing, full transform gizmos, texture editing, import/export, animation and final rendering workflows remain future milestones.
+The editor code now generates a GLB scene containing multiple primitive objects, with per-object scene nodes and material assignments. The scene hierarchy, selection, add, duplicate, rename, delete, uniform scaling and material presets are implemented in code. Project names are stored locally, but editable 3D scene data is not yet saved between sessions. Full move / rotate gizmos, persistent scenes, texture editing, import/export, animation and final rendering workflows remain future milestones.
 
 Do not market roadmap items as completed until they have been implemented and tested.
 
