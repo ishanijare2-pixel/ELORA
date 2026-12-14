@@ -95,7 +95,7 @@ private fun EloraApp(context: Context) {
                         "Create" -> CreateScreen({ showCreate = true }, { launchEditor("Untitled Project") })
                         "Assets" -> AssetsScreen()
                         "Projects" -> ProjectsScreen(projects, { showCreate = true }, { launchEditor(it) })
-                        else -> StudioScreen(launchEditor)
+                        else -> StudioScreen { launchEditor("Untitled Project") }
                     }
                 }
                 FloatingNavigation(selected) { selected = it }
