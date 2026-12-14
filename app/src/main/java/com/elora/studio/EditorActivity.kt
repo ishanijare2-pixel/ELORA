@@ -692,7 +692,12 @@ class EditorActivity : Activity() {
 
     private fun duplicateSelected() {
         val source = selectedObject ?: return
-        val copy = source.copy(id = nextId++, name = "${source.name} Copy")
+        val copy = source.copy(
+            id = nextId++,
+            name = "${source.name} Copy",
+            x = (source.x + 0.25f).coerceIn(-5f, 5f),
+            z = (source.z + 0.25f).coerceIn(-5f, 5f)
+        )
         sceneObjects.add(copy)
         selectedId = copy.id
         refreshScene()
