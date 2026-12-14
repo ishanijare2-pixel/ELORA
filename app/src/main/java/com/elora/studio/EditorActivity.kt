@@ -76,18 +76,18 @@ class EditorActivity : Activity() {
 
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.rgb(8, 13, 11))
+            setBackgroundColor(Color.rgb(23, 24, 25))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(24))
-            setBackgroundColor(Color.rgb(8, 13, 11))
+            setBackgroundColor(Color.rgb(23, 24, 25))
         }
         scroll.addView(root)
 
         root.addView(TextView(this).apply {
             text = "ELORA  /  STUDIO"
-            setTextColor(Color.rgb(240, 245, 241))
+            setTextColor(Color.rgb(242, 239, 232))
             textSize = 19f
             letterSpacing = 0.08f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -96,20 +96,20 @@ class EditorActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "Shape your ideas in three dimensions"
-            setTextColor(Color.rgb(145, 164, 154))
+            setTextColor(Color.rgb(170, 166, 158))
             textSize = 11f
             setPadding(0, 0, 0, dp(10))
         })
 
         status = TextView(this).apply {
-            setTextColor(Color.rgb(131, 240, 178))
+            setTextColor(Color.rgb(193, 180, 158))
             textSize = 10f
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = pillBackground(0xFF14231B.toInt(), 14)
+            background = pillBackground(0xFF2B2C2F.toInt(), 14)
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
-        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.rgb(13, 23, 18)) }
+        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.rgb(34, 35, 38)) }
         root.addView(surfaceView, LinearLayout.LayoutParams(-1, dp(290)).apply {
             bottomMargin = dp(14)
         })
@@ -180,7 +180,7 @@ class EditorActivity : Activity() {
         android.graphics.drawable.GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
-            setStroke(dp(1), Color.rgb(39, 57, 47))
+            setStroke(dp(1), Color.rgb(69, 70, 74))
         }
 
     private fun weightedParams() = LinearLayout.LayoutParams(0, dp(43), 1f).apply {
@@ -189,7 +189,7 @@ class EditorActivity : Activity() {
 
     private fun sectionLabel(label: String) = TextView(this).apply {
         text = label
-        setTextColor(Color.rgb(131, 240, 178))
+        setTextColor(Color.rgb(193, 180, 158))
         textSize = 9f
         letterSpacing = 0.13f
         setTypeface(null, android.graphics.Typeface.BOLD)
@@ -200,8 +200,8 @@ class EditorActivity : Activity() {
         text = label
         textSize = 11f
         gravity = Gravity.CENTER
-        setTextColor(Color.rgb(226, 238, 230))
-        background = pillBackground(0xFF15221B.toInt(), 13)
+        setTextColor(Color.rgb(232, 228, 219))
+        background = pillBackground(0xFF303134.toInt(), 13)
         setPadding(dp(12), 0, dp(12), 0)
         isClickable = true
         isFocusable = true
@@ -228,13 +228,13 @@ class EditorActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = pillBackground(0xFF101915.toInt(), 14)
+            background = pillBackground(0xFF222326.toInt(), 14)
         }
         row.addView(TextView(this).apply {
             text = axis
             textSize = 12f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.rgb(131, 240, 178))
+            setTextColor(Color.rgb(193, 180, 158))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(dp(38), dp(40)))
         row.addView(actionButton("−", { selectedObject?.let { update(it, -step); refreshScene() } }),
@@ -301,12 +301,12 @@ class EditorActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(12, 1, 12, 1)
-            setBackgroundColor(Color.rgb(20, 29, 25))
+            setBackgroundColor(Color.rgb(43, 44, 47))
         }
         row.addView(TextView(this).apply {
             text = axis
             textSize = 11f
-            setTextColor(Color.rgb(114, 214, 160))
+            setTextColor(Color.rgb(185, 170, 145))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(38, 38))
         row.addView(actionButton("−") { selectedObject?.let { update(it, -step); refreshScene() } }, weightedParams())
@@ -342,7 +342,7 @@ class EditorActivity : Activity() {
         sceneObjects.forEach { item ->
             val label = if (item.id == selectedId) "◆ ${item.name}" else item.name
             objectStrip.addView(actionButton(label) { selectObject(item.id) }.apply {
-                if (item.id == selectedId) setTextColor(Color.rgb(114, 214, 160))
+                if (item.id == selectedId) setTextColor(Color.rgb(185, 170, 145))
             }, LinearLayout.LayoutParams(-2, 42).apply { marginEnd = 7 })
         }
     }
@@ -475,8 +475,8 @@ class EditorActivity : Activity() {
         val jsonLength = (json.size + 3) and 3.inv()
         val total = 12 + 8 + jsonLength + 8 + binaryLength
         return ByteBuffer.allocateDirect(total).order(ByteOrder.LITTLE_ENDIAN).apply {
-            putInt(0x46546C67); putInt(2); putInt(total)
-            putInt(jsonLength); putInt(0x4E4F534A); put(json)
+            putInt(0x465D5850); putInt(2); putInt(total)
+            putInt(jsonLength); putInt(0x4E5A554D); put(json)
             repeat(jsonLength - json.size) { put(0x20.toByte()) }
             putInt(binaryLength); putInt(0x004E4942); put(binary.array())
             flip()
