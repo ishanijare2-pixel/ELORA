@@ -69,7 +69,7 @@ class EditorActivity : Activity() {
         }
         val resetButton = Button(this).apply {
             text = "Reset view"
-            setOnClickListener { modelViewer.resetToDefaultState() }
+            setOnClickListener { loadStarterObject() }
         }
         toolbar.addView(cubeButton, LinearLayout.LayoutParams(0, 52, 1f).apply { marginEnd = 6 })
         toolbar.addView(resetButton, LinearLayout.LayoutParams(0, 52, 1f).apply { marginStart = 6 })
@@ -104,7 +104,6 @@ class EditorActivity : Activity() {
     override fun onDestroy() {
         running = false
         choreographer.removeFrameCallback(frameCallback)
-        if (::modelViewer.isInitialized) modelViewer.destroy()
         super.onDestroy()
     }
 
