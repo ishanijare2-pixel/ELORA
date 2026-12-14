@@ -411,8 +411,7 @@ class EditorActivity : Activity() {
                 val name = field.text.toString().trim()
                 if (name.isNotEmpty()) {
                     item.name = name.take(32)
-                    refreshHierarchy()
-                    refreshStatus()
+                    refreshScene()
                 }
             }.show()
     }
