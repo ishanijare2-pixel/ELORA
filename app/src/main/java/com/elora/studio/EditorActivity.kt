@@ -71,8 +71,10 @@ class EditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Emerald"))
-        selectedId = sceneObjects.first().id
+        if (!restoreScene()) {
+            sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Ivory"))
+            selectedId = sceneObjects.first().id
+        }
 
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
@@ -161,9 +163,18 @@ class EditorActivity : Activity() {
             selectedObject?.let { it.color = color; refreshScene() }
         })
 
+        val persistenceActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        persistenceActions.addView(actionButton("Save scene", { saveScene(true) }), weightedParams())
+        persistenceActions.addView(actionButton("Load saved", { loadSavedScene() }), weightedParams())
+        root.addView(sectionLabel("PROJECT  /  LOCAL STORAGE"))
+        root.addView(persistenceActions)
+
         root.addView(actionButton("Reset entire scene") {
             sceneObjects.clear()
-            sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Emerald"))
+            sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Ivory"))
             selectedId = sceneObjects.first().id
             refreshScene()
         }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
@@ -172,6 +183,81 @@ class EditorActivity : Activity() {
         modelViewer = ModelViewer(surfaceView)
         surfaceView.setOnTouchListener(modelViewer)
         refreshScene()
+    }
+
+    private fun scenePreferences() = getSharedPreferences("elora_scene_storage", MODE_PRIVATE)
+
+    private fun saveScene(showMessage: Boolean) {
+        val array = org.json.JSONArray()
+        sceneObjects.forEach { item ->
+            val obj = org.json.JSONObject()
+            obj.put("id", item.id)
+            obj.put("name", item.name)
+            obj.put("shape", item.shape)
+            obj.put("color", item.color)
+            obj.put("x", item.x.toDouble())
+            obj.put("y", item.y.toDouble())
+            obj.put("z", item.z.toDouble())
+            obj.put("rotationX", item.rotationX.toDouble())
+            obj.put("rotationY", item.rotationY.toDouble())
+            obj.put("rotationZ", item.rotationZ.toDouble())
+            obj.put("scaleX", item.scaleX.toDouble())
+            obj.put("scaleY", item.scaleY.toDouble())
+            obj.put("scaleZ", item.scaleZ.toDouble())
+            array.put(obj)
+        }
+        val root = org.json.JSONObject()
+        root.put("objects", array)
+        root.put("selectedId", selectedId)
+        root.put("nextId", nextId)
+        scenePreferences().edit().putString("last_scene", root.toString()).apply()
+        if (showMessage && ::status.isInitialized) status.text = "SCENE SAVED LOCALLY • ${sceneObjects.size} OBJECT(S)"
+    }
+
+    private fun restoreScene(): Boolean {
+        val raw = scenePreferences().getString("last_scene", null) ?: return false
+        return try {
+            val root = org.json.JSONObject(raw)
+            val array = root.getJSONArray("objects")
+            if (array.length() == 0) return false
+            sceneObjects.clear()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val shape = obj.optString("shape", "Cube")
+                val color = obj.optString("color", "Ivory")
+                sceneObjects.add(SceneObject(
+                    obj.optInt("id", i + 1),
+                    obj.optString("name", "$shape ${i + 1}"),
+                    if (shape in listOf("Cube", "Sphere", "Cylinder", "Cone", "Plane")) shape else "Cube",
+                    if (colors.containsKey(color)) color else "Ivory",
+                    obj.optDouble("x", 0.0).toFloat(),
+                    obj.optDouble("y", 0.0).toFloat(),
+                    obj.optDouble("z", 0.0).toFloat(),
+                    obj.optDouble("rotationX", 0.0).toFloat(),
+                    obj.optDouble("rotationY", 0.0).toFloat(),
+                    obj.optDouble("rotationZ", 0.0).toFloat(),
+                    obj.optDouble("scaleX", 1.0).toFloat().coerceIn(0.1f, 4f),
+                    obj.optDouble("scaleY", 1.0).toFloat().coerceIn(0.1f, 4f),
+                    obj.optDouble("scaleZ", 1.0).toFloat().coerceIn(0.1f, 4f)
+                ))
+            }
+            nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
+            selectedId = root.optInt("selectedId", sceneObjects.first().id)
+            if (sceneObjects.none { it.id == selectedId }) selectedId = sceneObjects.first().id
+            true
+        } catch (_: Exception) {
+            sceneObjects.clear()
+            false
+        }
+    }
+
+    private fun loadSavedScene() {
+        if (!restoreScene()) {
+            status.text = "NO SAVED SCENE FOUND"
+        } else {
+            refreshScene()
+            status.text = "SAVED SCENE LOADED • ${sceneObjects.size} OBJECT(S)"
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -336,6 +422,7 @@ class EditorActivity : Activity() {
     }
 
     private fun refreshScene() {
+        saveScene(false)
         if (!::modelViewer.isInitialized) {
             refreshHierarchy()
             refreshStatus()
