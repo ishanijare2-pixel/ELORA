@@ -44,7 +44,10 @@ private data class SceneObject(
     var visible: Boolean = true,
     var locked: Boolean = false,
     var groupName: String? = null,
-    var meshDetail: Int = 1
+    var meshDetail: Int = 1,
+    var mirrorX: Boolean = false,
+    var mirrorY: Boolean = false,
+    var mirrorZ: Boolean = false
 )
 
 class EditorActivity : Activity() {
@@ -202,6 +205,10 @@ class EditorActivity : Activity() {
         })
         root.addView(actionButton("Reset mesh density") { setSelectedMeshDetail(1) },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(3); bottomMargin = dp(5) })
+        root.addView(sectionLabel("MESH TRANSFORM  /  MIRROR AXES"))
+        root.addView(buttonStrip(listOf("Mirror X", "Mirror Y", "Mirror Z")) { axis ->
+            toggleMeshMirror(axis)
+        })
 
         root.addView(sectionLabel("OBJECT ACTIONS"))
         val actions = LinearLayout(this).apply {
@@ -558,6 +565,9 @@ class EditorActivity : Activity() {
             obj.put("locked", item.locked)
             obj.put("groupName", item.groupName)
             obj.put("meshDetail", item.meshDetail)
+            obj.put("mirrorX", item.mirrorX)
+            obj.put("mirrorY", item.mirrorY)
+            obj.put("mirrorZ", item.mirrorZ)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -635,7 +645,10 @@ class EditorActivity : Activity() {
                     obj.optBoolean("visible", true),
                     obj.optBoolean("locked", false),
                     obj.optString("groupName", "").takeIf { it.isNotBlank() },
-                    obj.optInt("meshDetail", 1).coerceIn(1, 3)
+                    obj.optInt("meshDetail", 1).coerceIn(1, 3),
+                    obj.optBoolean("mirrorX", false),
+                    obj.optBoolean("mirrorY", false),
+                    obj.optBoolean("mirrorZ", false)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -848,6 +861,21 @@ class EditorActivity : Activity() {
         sceneObjects.add(item)
         selectedId = item.id
         refreshScene()
+    }
+
+    private fun toggleMeshMirror(axis: String) {
+        val item = selectedObject ?: return
+        if (item.locked) {
+            status.text = "OBJECT LOCKED • UNLOCK TO EDIT MESH"
+            return
+        }
+        when (axis) {
+            "Mirror X" -> item.mirrorX = !item.mirrorX
+            "Mirror Y" -> item.mirrorY = !item.mirrorY
+            "Mirror Z" -> item.mirrorZ = !item.mirrorZ
+        }
+        refreshScene()
+        status.text = "$axis ${if ((axis == "Mirror X" && item.mirrorX) || (axis == "Mirror Y" && item.mirrorY) || (axis == "Mirror Z" && item.mirrorZ)) "ON" else "OFF"} • ${item.name.uppercase()}"
     }
 
     private fun setSelectedMeshDetail(level: Int) {
@@ -1082,8 +1110,44 @@ class EditorActivity : Activity() {
         val indices: MutableList<Short> = mutableListOf()
     )
 
+    private fun applyMeshMirrors(mesh: MeshData, item: SceneObject): MeshData {
+        val oddMirror = (if (item.mirrorX) 1 else 0) +
+            (if (item.mirrorY) 1 else 0) + (if (item.mirrorZ) 1 else 0)
+        for (i in mesh.positions.indices step 3) {
+            if (item.mirrorX) {
+                mesh.positions[i] = -mesh.positions[i]
+                mesh.normals[i] = -mesh.normals[i]
+            }
+            if (item.mirrorY) {
+                mesh.positions[i + 1] = -mesh.positions[i + 1]
+                mesh.normals[i + 1] = -mesh.normals[i + 1]
+            }
+            if (item.mirrorZ) {
+                mesh.positions[i + 2] = -mesh.positions[i + 2]
+                mesh.normals[i + 2] = -mesh.normals[i + 2]
+            }
+        }
+        if (oddMirror % 2 == 1) {
+            for (i in mesh.positions.indices step 9) {
+                for (base in listOf(i + 3, i + 6)) {
+                    for (component in 0..2) {
+                        val p = i + component
+                        val q = base + component
+                        val temp = mesh.positions[p]; mesh.positions[p] = mesh.positions[q]; mesh.positions[q] = temp
+                        val normal = mesh.normals[p]; mesh.normals[p] = mesh.normals[q]; mesh.normals[q] = normal
+                        val uvA = (p / 3) * 2
+                        val uvB = (q / 3) * 2
+                        val uvTemp = mesh.texcoords[uvA]; mesh.texcoords[uvA] = mesh.texcoords[uvB]; mesh.texcoords[uvB] = uvTemp
+                        val uvTemp2 = mesh.texcoords[uvA + 1]; mesh.texcoords[uvA + 1] = mesh.texcoords[uvB + 1]; mesh.texcoords[uvB + 1] = uvTemp2
+                    }
+                }
+            }
+        }
+        return mesh
+    }
+
     private fun createSceneGlb(objects: List<SceneObject>): ByteBuffer {
-        val meshes = objects.map { item -> makeMesh(item.shape, 1f, item.meshDetail) }
+        val meshes = objects.map { item -> applyMeshMirrors(makeMesh(item.shape, 1f, item.meshDetail), item) }
         val chunks = mutableListOf<ByteArray>()
         val meshInfo = mutableListOf<String>()
         val textureOffsets = MutableList<Int?>(objects.size) { null }
