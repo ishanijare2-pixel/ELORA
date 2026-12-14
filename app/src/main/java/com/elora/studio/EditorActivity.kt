@@ -49,6 +49,8 @@ class EditorActivity : Activity() {
     private var nextId = 1
     private val sceneObjects = mutableListOf<SceneObject>()
     private var selectedId = -1
+    private val undoHistory = mutableListOf<String>()
+    private val redoHistory = mutableListOf<String>()
 
     private val colors = linkedMapOf(
         "Emerald" to floatArrayOf(0.20f, 0.78f, 0.48f, 1f),
@@ -172,6 +174,15 @@ class EditorActivity : Activity() {
         root.addView(sectionLabel("PROJECT  /  LOCAL STORAGE"))
         root.addView(persistenceActions)
 
+        val historyActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        historyActions.addView(actionButton("↶ Undo", { undoEdit() }), weightedParams())
+        historyActions.addView(actionButton("Redo ↷", { redoEdit() }), weightedParams())
+        root.addView(sectionLabel("EDIT HISTORY"))
+        root.addView(historyActions)
+
         root.addView(actionButton("Reset entire scene") {
             sceneObjects.clear()
             sceneObjects.add(SceneObject(nextId++, "Cube 1", "Cube", "Ivory"))
@@ -187,7 +198,7 @@ class EditorActivity : Activity() {
 
     private fun scenePreferences() = getSharedPreferences("elora_scene_storage", MODE_PRIVATE)
 
-    private fun saveScene(showMessage: Boolean) {
+    private fun serializeScene(): String {
         val array = org.json.JSONArray()
         sceneObjects.forEach { item ->
             val obj = org.json.JSONObject()
@@ -206,12 +217,47 @@ class EditorActivity : Activity() {
             obj.put("scaleZ", item.scaleZ.toDouble())
             array.put(obj)
         }
-        val root = org.json.JSONObject()
-        root.put("objects", array)
-        root.put("selectedId", selectedId)
-        root.put("nextId", nextId)
-        scenePreferences().edit().putString("last_scene", root.toString()).apply()
+        return org.json.JSONObject().put("objects", array)
+            .put("selectedId", selectedId).put("nextId", nextId).toString()
+    }
+
+    private fun saveScene(showMessage: Boolean) {
+        scenePreferences().edit().putString("last_scene", serializeScene()).apply()
         if (showMessage && ::status.isInitialized) status.text = "SCENE SAVED LOCALLY • ${sceneObjects.size} OBJECT(S)"
+    }
+
+    private fun recordHistoryIfChanged() {
+        val current = serializeScene()
+        val previous = scenePreferences().getString("last_scene", null)
+        if (previous != null && previous != current) {
+            undoHistory.add(previous)
+            if (undoHistory.size > 50) undoHistory.removeAt(0)
+            redoHistory.clear()
+        }
+    }
+
+    private fun undoEdit() {
+        if (undoHistory.isEmpty()) {
+            status.text = "NOTHING TO UNDO"
+            return
+        }
+        redoHistory.add(serializeScene())
+        val previous = undoHistory.removeAt(undoHistory.lastIndex)
+        scenePreferences().edit().putString("last_scene", previous).commit()
+        if (restoreScene()) refreshScene()
+        status.text = "UNDO • ${undoHistory.size} HISTORY STEP(S) LEFT"
+    }
+
+    private fun redoEdit() {
+        if (redoHistory.isEmpty()) {
+            status.text = "NOTHING TO REDO"
+            return
+        }
+        undoHistory.add(serializeScene())
+        val next = redoHistory.removeAt(redoHistory.lastIndex)
+        scenePreferences().edit().putString("last_scene", next).commit()
+        if (restoreScene()) refreshScene()
+        status.text = "REDO • ${redoHistory.size} HISTORY STEP(S) LEFT"
     }
 
     private fun restoreScene(): Boolean {
@@ -422,6 +468,7 @@ class EditorActivity : Activity() {
     }
 
     private fun refreshScene() {
+        recordHistoryIfChanged()
         saveScene(false)
         if (!::modelViewer.isInitialized) {
             refreshHierarchy()
