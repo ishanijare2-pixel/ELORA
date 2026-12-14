@@ -154,7 +154,7 @@ class EditorActivity : Activity() {
             applyTemplate(it)
         })
         root.addView(sectionLabel("ADD TO SCENE"))
-        root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane", "＋ Torus")) {
+        root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane", "＋ Torus", "＋ Capsule")) {
             addObject(it.removePrefix("＋ "))
         })
 
@@ -1157,6 +1157,31 @@ class EditorActivity : Activity() {
                 for(r in 0 until rings) for(s in 0 until segments) {
                     val n=(s+1)%segments
                     quad(points[r][s],points[r+1][s],points[r+1][n],points[r][n])
+                }
+            }
+            "Capsule" -> {
+                val segments = 32
+                val profile = mutableListOf<Pair<Float, Float>>()
+                for (step in 0..12) {
+                    val angle = (-Math.PI / 2.0 + Math.PI / 2.0 * step / 12.0).toFloat()
+                    profile.add((-0.5f + 0.5f * sin(angle)) to (0.5f * cos(angle)))
+                }
+                profile.add(0.5f to 0.5f)
+                for (step in 1..12) {
+                    val angle = (Math.PI / 2.0 * step / 12.0).toFloat()
+                    profile.add((0.5f + 0.5f * sin(angle)) to (0.5f * cos(angle)))
+                }
+                val rings = profile.map { (y, radius) ->
+                    Array(segments) { index ->
+                        val angle = (2.0 * Math.PI * index / segments).toFloat()
+                        floatArrayOf(radius * cos(angle), y, radius * sin(angle))
+                    }
+                }
+                for (ring in 0 until rings.size - 1) {
+                    for (segment in 0 until segments) {
+                        val next = (segment + 1) % segments
+                        quad(rings[ring][segment], rings[ring + 1][segment], rings[ring + 1][next], rings[ring][next])
+                    }
                 }
             }
             "Torus" -> {
