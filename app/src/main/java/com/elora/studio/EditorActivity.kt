@@ -102,7 +102,7 @@ class EditorActivity : Activity() {
         transformRow.addView(actionButton("Reset") {
             objectScale = 1f
             refreshObject()
-        }, LinearLayout.LayoutParams(0, 46, 1f).apply { marginHorizontal = 5 })
+        }, LinearLayout.LayoutParams(0, 46, 1f).apply { marginStart = 5; marginEnd = 5 })
         transformRow.addView(actionButton("+ Scale") {
             objectScale = min(2.5f, objectScale + 0.25f)
             refreshObject()
