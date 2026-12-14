@@ -1129,17 +1129,22 @@ class EditorActivity : Activity() {
         }
         if (oddMirror % 2 == 1) {
             for (i in mesh.positions.indices step 9) {
-                for (base in listOf(i + 3, i + 6)) {
-                    for (component in 0..2) {
-                        val p = i + component
-                        val q = base + component
-                        val temp = mesh.positions[p]; mesh.positions[p] = mesh.positions[q]; mesh.positions[q] = temp
-                        val normal = mesh.normals[p]; mesh.normals[p] = mesh.normals[q]; mesh.normals[q] = normal
-                        val uvA = (p / 3) * 2
-                        val uvB = (q / 3) * 2
-                        val uvTemp = mesh.texcoords[uvA]; mesh.texcoords[uvA] = mesh.texcoords[uvB]; mesh.texcoords[uvB] = uvTemp
-                        val uvTemp2 = mesh.texcoords[uvA + 1]; mesh.texcoords[uvA + 1] = mesh.texcoords[uvB + 1]; mesh.texcoords[uvB + 1] = uvTemp2
-                    }
+                for (component in 0..2) {
+                    val a = i + 3 + component
+                    val b = i + 6 + component
+                    val positionTemp = mesh.positions[a]
+                    mesh.positions[a] = mesh.positions[b]
+                    mesh.positions[b] = positionTemp
+                    val normalTemp = mesh.normals[a]
+                    mesh.normals[a] = mesh.normals[b]
+                    mesh.normals[b] = normalTemp
+                }
+                for (component in 0..1) {
+                    val a = (i / 3 + 1) * 2 + component
+                    val b = (i / 3 + 2) * 2 + component
+                    val uvTemp = mesh.texcoords[a]
+                    mesh.texcoords[a] = mesh.texcoords[b]
+                    mesh.texcoords[b] = uvTemp
                 }
             }
         }
