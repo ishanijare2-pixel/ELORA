@@ -57,6 +57,7 @@ class EditorActivity : Activity() {
     private var selectedId = -1
     private val undoHistory = mutableListOf<String>()
     private val redoHistory = mutableListOf<String>()
+    private var importedPreviewBytes: ByteArray? = null
 
     private val colors = linkedMapOf(
         "Emerald" to floatArrayOf(0.20f, 0.78f, 0.48f, 1f),
@@ -211,6 +212,19 @@ class EditorActivity : Activity() {
         persistenceActions.addView(actionButton("Load saved", { loadSavedScene() }), weightedParams())
         root.addView(sectionLabel("PROJECT  /  LOCAL STORAGE"))
         root.addView(persistenceActions)
+        root.addView(sectionLabel("3D MODEL FILES  /  GLB"))
+        val modelFileActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        modelFileActions.addView(actionButton("Import GLB", { importGlb() }), weightedParams())
+        modelFileActions.addView(actionButton("Export GLB", { exportGlb() }), weightedParams())
+        root.addView(modelFileActions)
+        root.addView(actionButton("Return to editable scene") {
+            importedPreviewBytes = null
+            refreshScene()
+            status.text = "EDITABLE SCENE RESTORED"
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
         val historyActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -235,6 +249,77 @@ class EditorActivity : Activity() {
     }
 
     private val textureRequestCode = 7412
+    private val importGlbRequestCode = 7413
+    private val exportGlbRequestCode = 7414
+    private val maxGlbBytes = 50L * 1024L * 1024L
+
+    private fun importGlb() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "model/gltf-binary"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, importGlbRequestCode)
+    }
+
+    private fun exportGlb() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "model/gltf-binary"
+            putExtra(Intent.EXTRA_TITLE, "ELORA-Scene.glb")
+        }
+        startActivityForResult(intent, exportGlbRequestCode)
+    }
+
+    private fun writeExport(uri: Uri) {
+        try {
+            val buffer = createSceneGlb(sceneObjects).duplicate()
+            buffer.position(0)
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
+                ?: throw IllegalStateException("Unable to open destination")
+            status.text = "GLB EXPORTED • ${bytes.size / 1024} KB"
+        } catch (_: Exception) {
+            status.text = "GLB EXPORT FAILED"
+        }
+    }
+
+    private fun readGlb(uri: Uri) {
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val count = input.read(chunk)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxGlbBytes) throw IllegalArgumentException("File too large")
+                    output.write(chunk, 0, count)
+                }
+                output.toByteArray()
+            } ?: throw IllegalStateException("Unable to read file")
+            if (bytes.size < 20 || ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).int != 0x46546C67) {
+                status.text = "INVALID GLB FILE"
+                return
+            }
+            val declaredLength = ByteBuffer.wrap(bytes, 8, 4).order(ByteOrder.LITTLE_ENDIAN).int
+            if (declaredLength != bytes.size) {
+                status.text = "GLB FILE HEADER IS INVALID"
+                return
+            }
+            importedPreviewBytes = bytes
+            val modelBuffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN)
+            modelBuffer.put(bytes)
+            modelBuffer.flip()
+            modelViewer.loadModelGlb(modelBuffer)
+            modelViewer.transformToUnitCube()
+            status.text = "IMPORTED GLB PREVIEW • ${bytes.size / 1024} KB"
+        } catch (_: Exception) {
+            status.text = "COULD NOT IMPORT THIS GLB FILE"
+        }
+    }
 
     private fun importTexture() {
         if (selectedObject == null) return
@@ -249,8 +334,17 @@ class EditorActivity : Activity() {
     @Deprecated("Deprecated in Android, retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != textureRequestCode || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == importGlbRequestCode) {
+            readGlb(uri)
+            return
+        }
+        if (requestCode == exportGlbRequestCode) {
+            writeExport(uri)
+            return
+        }
+        if (requestCode != textureRequestCode) return
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val mime = contentResolver.getType(uri)
@@ -597,7 +691,15 @@ class EditorActivity : Activity() {
             refreshStatus()
             return
         }
-        modelViewer.loadModelGlb(createSceneGlb(sceneObjects))
+        val imported = importedPreviewBytes
+        if (imported != null) {
+            val buffer = ByteBuffer.allocateDirect(imported.size).order(ByteOrder.LITTLE_ENDIAN)
+            buffer.put(imported)
+            buffer.flip()
+            modelViewer.loadModelGlb(buffer)
+        } else {
+            modelViewer.loadModelGlb(createSceneGlb(sceneObjects))
+        }
         modelViewer.transformToUnitCube()
         refreshHierarchy()
         refreshStatus()
