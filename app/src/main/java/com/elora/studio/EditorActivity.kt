@@ -319,6 +319,8 @@ class EditorActivity : Activity() {
             chunks.add(normBytes); offset += normBytes.size
             val idxOffset = offset
             chunks.add(idxBytes); offset += idxBytes.size
+            val padding = (4 - (offset % 4)) % 4
+            if (padding > 0) { chunks.add(ByteArray(padding)); offset += padding }
             val minV = floatArrayOf(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
             val maxV = floatArrayOf(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
             mesh.positions.forEachIndexed { i, v ->
