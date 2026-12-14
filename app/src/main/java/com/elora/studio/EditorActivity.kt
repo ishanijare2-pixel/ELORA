@@ -42,7 +42,8 @@ private data class SceneObject(
     var opacity: Float = 1f,
     var textureUri: String? = null,
     var visible: Boolean = true,
-    var locked: Boolean = false
+    var locked: Boolean = false,
+    var groupName: String? = null
 )
 
 class EditorActivity : Activity() {
@@ -200,6 +201,10 @@ class EditorActivity : Activity() {
         root.addView(actionButton("Show / hide selected object") { toggleSelectedVisibility() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
         root.addView(actionButton("Lock / unlock selected object") { toggleSelectedLock() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(actionButton("Assign selected object to group") { assignSelectedGroup() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(actionButton("Remove selected object from group") { clearSelectedGroup() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
         root.addView(sectionLabel("QUICK PLACEMENT  /  ALIGNMENT"))
@@ -537,6 +542,7 @@ class EditorActivity : Activity() {
             obj.put("textureUri", item.textureUri)
             obj.put("visible", item.visible)
             obj.put("locked", item.locked)
+            obj.put("groupName", item.groupName)
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -612,7 +618,8 @@ class EditorActivity : Activity() {
                     obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f),
                     obj.optString("textureUri", "").takeIf { it.isNotBlank() },
                     obj.optBoolean("visible", true),
-                    obj.optBoolean("locked", false)
+                    obj.optBoolean("locked", false),
+                    obj.optString("groupName", "").takeIf { it.isNotBlank() }
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -924,6 +931,40 @@ class EditorActivity : Activity() {
         status.text = "${if (item.locked) "LOCKED" else "UNLOCKED"} • ${item.name.uppercase()}"
     }
 
+    private fun assignSelectedGroup() {
+        val item = selectedObject ?: return
+        val field = EditText(this).apply {
+            hint = "Group name (e.g. Furniture)"
+            setText(item.groupName ?: "")
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Assign object to group")
+            .setMessage("Objects with the same group name appear together in the scene hierarchy.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Assign") { _, _ ->
+                val name = field.text.toString().trim().take(32)
+                if (name.isNotEmpty()) {
+                    item.groupName = name
+                    refreshScene()
+                    status.text = "GROUP • $name • ${item.name.uppercase()}"
+                }
+            }.show()
+    }
+
+    private fun clearSelectedGroup() {
+        val item = selectedObject ?: return
+        if (item.groupName == null) {
+            status.text = "OBJECT IS NOT IN A GROUP"
+            return
+        }
+        val previous = item.groupName
+        item.groupName = null
+        refreshScene()
+        status.text = "REMOVED FROM GROUP • $previous"
+    }
+
     private fun selectObject(id: Int) {
         selectedId = id
         refreshHierarchy()
@@ -944,7 +985,8 @@ class EditorActivity : Activity() {
         matches.forEach { item ->
             val visibility = if (item.visible) "" else "  ◌ HIDDEN"
             val lockMark = if (item.locked) "  [LOCKED]" else ""
-            val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility + lockMark
+            val groupMark = item.groupName?.let { "  /  $it" } ?: ""
+            val label = (if (item.id == selectedId) "◆ " else "") + item.name + visibility + lockMark + groupMark
             objectStrip.addView(actionButton(label) { selectObject(item.id) }.apply {
                 if (item.id == selectedId) setTextColor(Color.rgb(185, 170, 145))
             }, LinearLayout.LayoutParams(-2, 42).apply { marginEnd = 7 })
