@@ -728,6 +728,7 @@ class EditorActivity : Activity() {
     private data class MeshData(
         val positions: MutableList<Float> = mutableListOf(),
         val normals: MutableList<Float> = mutableListOf(),
+        val texcoords: MutableList<Float> = mutableListOf(),
         val indices: MutableList<Short> = mutableListOf()
     )
 
@@ -744,15 +745,20 @@ class EditorActivity : Activity() {
             mesh.positions.forEach(pos::putFloat)
             val norm = ByteBuffer.allocate(mesh.normals.size * 4).order(ByteOrder.LITTLE_ENDIAN)
             mesh.normals.forEach(norm::putFloat)
+            val uv = ByteBuffer.allocate(mesh.texcoords.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+            mesh.texcoords.forEach(uv::putFloat)
             val idx = ByteBuffer.allocate(mesh.indices.size * 2).order(ByteOrder.LITTLE_ENDIAN)
             mesh.indices.forEach(idx::putShort)
             val posBytes = pos.array()
             val normBytes = norm.array()
+            val uvBytes = uv.array()
             val idxBytes = idx.array()
             val posOffset = offset
             chunks.add(posBytes); offset += posBytes.size
             val normOffset = offset
             chunks.add(normBytes); offset += normBytes.size
+            val uvOffset = offset
+            chunks.add(uvBytes); offset += uvBytes.size
             val idxOffset = offset
             chunks.add(idxBytes); offset += idxBytes.size
             val padding = (4 - (offset % 4)) % 4
@@ -765,7 +771,7 @@ class EditorActivity : Activity() {
                 maxV[axis] = max(maxV[axis], v)
             }
             meshInfo.add(
-                """{"posOffset":$posOffset,"posLength":${posBytes.size},"normOffset":$normOffset,"normLength":${normBytes.size},"idxOffset":$idxOffset,"idxLength":${idxBytes.size},"vertices":${mesh.positions.size / 3},"indices":${mesh.indices.size},"min":[${minV[0]},${minV[1]},${minV[2]}],"max":[${maxV[0]},${maxV[1]},${maxV[2]}]}"""
+                """{"posOffset":$posOffset,"posLength":${posBytes.size},"normOffset":$normOffset,"normLength":${normBytes.size},"uvOffset":$uvOffset,"uvLength":${uvBytes.size},"idxOffset":$idxOffset,"idxLength":${idxBytes.size},"vertices":${mesh.positions.size / 3},"indices":${mesh.indices.size},"min":[${minV[0]},${minV[1]},${minV[2]}],"max":[${maxV[0]},${maxV[1]},${maxV[2]}]}"""
             )
         }
         objects.forEachIndexed { index, item ->
@@ -807,17 +813,19 @@ class EditorActivity : Activity() {
             val pl = values.getInt("posLength")
             val no = values.getInt("normOffset")
             val nl = values.getInt("normLength")
+            val uvo = values.getInt("uvOffset")
+            val uvl = values.getInt("uvLength")
             val io = values.getInt("idxOffset")
             val il = values.getInt("idxLength")
             val vc = values.getInt("vertices")
             val ic = values.getInt("indices")
             val minJson = values.getJSONArray("min").toString()
             val maxJson = values.getJSONArray("max").toString()
-            val viewBase = i * 3
-            val accessorBase = i * 3
-            views.append("""{"buffer":0,"byteOffset":$po,"byteLength":$pl,"target":34962},{"buffer":0,"byteOffset":$no,"byteLength":$nl,"target":34962},{"buffer":0,"byteOffset":$io,"byteLength":$il,"target":34963}""")
-            accessors.append("""{"bufferView":$viewBase,"componentType":5126,"count":$vc,"type":"VEC3","min":$minJson,"max":$maxJson},{"bufferView":${viewBase + 1},"componentType":5126,"count":$vc,"type":"VEC3"},{"bufferView":${viewBase + 2},"componentType":5123,"count":$ic,"type":"SCALAR"}""")
-            gltfMeshes.append("""{"primitives":[{"attributes":{"POSITION":$accessorBase,"NORMAL":${accessorBase + 1}},"indices":${accessorBase + 2},"material":$i}]}""")
+            val viewBase = i * 4
+            val accessorBase = i * 4
+            views.append("""{"buffer":0,"byteOffset":$po,"byteLength":$pl,"target":34962},{"buffer":0,"byteOffset":$no,"byteLength":$nl,"target":34962},{"buffer":0,"byteOffset":$uvo,"byteLength":$uvl,"target":34962},{"buffer":0,"byteOffset":$io,"byteLength":$il,"target":34963}""")
+            accessors.append("""{"bufferView":$viewBase,"componentType":5126,"count":$vc,"type":"VEC3","min":$minJson,"max":$maxJson},{"bufferView":${viewBase + 1},"componentType":5126,"count":$vc,"type":"VEC3"},{"bufferView":${viewBase + 2},"componentType":5126,"count":$vc,"type":"VEC2"},{"bufferView":${viewBase + 3},"componentType":5123,"count":$ic,"type":"SCALAR"}""")
+            gltfMeshes.append("""{"primitives":[{"attributes":{"POSITION":$accessorBase,"NORMAL":${accessorBase + 1},"TEXCOORD_0":${accessorBase + 2}},"indices":${accessorBase + 3},"material":$i}]}""")
             val item = objects[i]
             val layoutX = (i - (objects.size - 1) / 2f) * 2.4f
             val rx = Math.toRadians(item.rotationX.toDouble()).toFloat() / 2f
@@ -838,7 +846,7 @@ class EditorActivity : Activity() {
             val textureLength = textureLengths[i]
             val textureMime = textureMimes[i]
             val texturePart = if (textureOffset != null && textureLength != null && textureMime != null) {
-                val imageViewIndex = objects.size * 3 + textureCount
+                val imageViewIndex = objects.size * 4 + textureCount
                 val imageIndex = textureCount
                 if (views.isNotEmpty()) views.append(",")
                 views.append("""{"buffer":0,"byteOffset":$textureOffset,"byteLength":$textureLength}""")
@@ -877,9 +885,26 @@ class EditorActivity : Activity() {
             val points = if (nx*cx+ny*cy+nz*cz < 0f) listOf(a,c,b) else listOf(a,b,c)
             val length = kotlin.math.sqrt(nx*nx+ny*ny+nz*nz).coerceAtLeast(0.00001f)
             nx /= length; ny /= length; nz /= length
+            val absX = kotlin.math.abs(nx)
+            val absY = kotlin.math.abs(ny)
+            val absZ = kotlin.math.abs(nz)
             points.forEach { p ->
                 mesh.positions.add(p[0]*scale); mesh.positions.add(p[1]*scale); mesh.positions.add(p[2]*scale)
                 mesh.normals.add(nx); mesh.normals.add(ny); mesh.normals.add(nz)
+                val u: Float
+                val v: Float
+                if (absY >= absX && absY >= absZ) {
+                    u = (p[0] + 1f) * 0.5f
+                    v = (p[2] + 1f) * 0.5f
+                } else if (absX >= absZ) {
+                    u = (p[2] + 1f) * 0.5f
+                    v = (p[1] + 1f) * 0.5f
+                } else {
+                    u = (p[0] + 1f) * 0.5f
+                    v = (p[1] + 1f) * 0.5f
+                }
+                mesh.texcoords.add(u.coerceIn(0f, 1f))
+                mesh.texcoords.add(v.coerceIn(0f, 1f))
                 mesh.indices.add(mesh.indices.size.toShort())
             }
         }
