@@ -78,7 +78,9 @@ private fun EloraApp(context: Context) {
     var selected by rememberSaveable { mutableStateOf("Home") }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
-    val launchEditor = { context.startActivity(Intent(context, EditorActivity::class.java)) }
+    val launchEditor: (String) -> Unit = { projectName ->
+        context.startActivity(Intent(context, EditorActivity::class.java).putExtra("project_name", projectName))
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Ink, surface = SurfaceOne, primary = Emerald,
@@ -89,10 +91,10 @@ private fun EloraApp(context: Context) {
                 TopBrandBar()
                 Box(Modifier.weight(1f)) {
                     when (selected) {
-                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, launchEditor)
-                        "Create" -> CreateScreen({ showCreate = true }, launchEditor)
+                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, { launchEditor(it) })
+                        "Create" -> CreateScreen({ showCreate = true }, { launchEditor("Untitled Project") })
                         "Assets" -> AssetsScreen()
-                        "Projects" -> ProjectsScreen(projects, { showCreate = true })
+                        "Projects" -> ProjectsScreen(projects, { showCreate = true }, { launchEditor(it) })
                         else -> StudioScreen(launchEditor)
                     }
                 }
@@ -125,7 +127,7 @@ private fun EloraApp(context: Context) {
                         prefs.edit().putStringSet("names", projects.toSet()).apply()
                         newName = ""
                         showCreate = false
-                        selected = "Projects"
+                        launchEditor(name)
                     }
                 }) { Text("Create project", color = Emerald, fontWeight = FontWeight.Bold) }
             },
@@ -225,7 +227,7 @@ private fun SectionHeading(title: String, action: String? = null, onAction: (() 
 
 @Composable
 private fun HomeScreen(
-    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: () -> Unit
+    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: (String) -> Unit
 ) {
     PageColumn {
         Spacer(Modifier.height(3.dp))
@@ -286,7 +288,7 @@ private fun HomeScreen(
             EmptyState("No projects yet", "Your next creation can start here.", Icons.Outlined.FolderOpen)
         } else {
             projects.take(3).forEachIndexed { index, project ->
-                ProjectRow(project, index)
+                ProjectRow(project, index) { onOpenStudio(project) }
             }
         }
         Spacer(Modifier.height(5.dp))
@@ -311,10 +313,10 @@ private fun ActionTile(title: String, subtitle: String, icon: ImageVector, modif
 }
 
 @Composable
-private fun ProjectRow(name: String, index: Int) {
+private fun ProjectRow(name: String, index: Int, onClick: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceOne)
-            .border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(13.dp),
+            .border(1.dp, Hairline, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
@@ -396,7 +398,7 @@ private fun AssetsScreen() {
 }
 
 @Composable
-private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit) {
+private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit, onOpenProject: (String) -> Unit) {
     PageColumn {
         Eyebrow("Your workspace")
         Text("Projects", color = Cream, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
@@ -413,7 +415,7 @@ private fun ProjectsScreen(projects: List<String>, onCreate: () -> Unit) {
         if (projects.isEmpty()) {
             EmptyState("Nothing here yet", "Create your first project to get started.", Icons.Outlined.FolderOpen)
         } else {
-            projects.forEachIndexed { index, name -> ProjectRow(name, index) }
+            projects.forEachIndexed { index, name -> ProjectRow(name, index) { onOpenProject(name) } }
         }
     }
 }
