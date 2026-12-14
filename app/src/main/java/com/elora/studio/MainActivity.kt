@@ -54,7 +54,7 @@ private val Hairline = Color(0xFF45464A)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { EloraApp(applicationContext) }
+        setContent { EloraApp(this) }
     }
 }
 
