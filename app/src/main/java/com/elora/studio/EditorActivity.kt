@@ -169,6 +169,20 @@ class EditorActivity : Activity() {
         })
         root.addView(actionButton("Custom colour  /  HEX") { chooseCustomColor() },
             LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(sectionLabel("SURFACE FINISH"))
+        root.addView(buttonStrip(listOf("Matte", "Satin", "Polished", "Chrome", "Glass")) { finish ->
+            selectedObject?.let { item ->
+                when (finish) {
+                    "Matte" -> { item.metallic = 0f; item.roughness = 0.92f; item.opacity = 1f }
+                    "Satin" -> { item.metallic = 0.18f; item.roughness = 0.48f; item.opacity = 1f }
+                    "Polished" -> { item.metallic = 0.35f; item.roughness = 0.16f; item.opacity = 1f }
+                    "Chrome" -> { item.metallic = 1f; item.roughness = 0.08f; item.opacity = 1f }
+                    "Glass" -> { item.metallic = 0f; item.roughness = 0.08f; item.opacity = 0.35f }
+                }
+                refreshScene()
+                status.text = "$finish FINISH APPLIED • ${item.name.uppercase()}"
+            }
+        })
         root.addView(sectionLabel("MATERIAL PROPERTIES"))
         root.addView(axisControlRow("METAL", 0.1f) { item, delta ->
             item.metallic = (item.metallic + delta).coerceIn(0f, 1f)
