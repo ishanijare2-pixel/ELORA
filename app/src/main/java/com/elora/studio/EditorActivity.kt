@@ -697,7 +697,6 @@ class EditorActivity : Activity() {
         val materials = StringBuilder()
         val images = StringBuilder()
         val textures = StringBuilder()
-        val textureIndexByObject = MutableList<Int?>(objects.size) { null }
         var textureCount = 0
         meshInfo.forEachIndexed { i, info ->
             val values = org.json.JSONObject(info)
@@ -744,11 +743,10 @@ class EditorActivity : Activity() {
                 if (images.isNotEmpty()) { images.append(","); textures.append(",") }
                 images.append("""{"bufferView":$imageViewIndex,"mimeType":"$textureMime"}""")
                 textures.append("""{"sampler":0,"source":$imageIndex}""")
-                textureIndexByObject[i] = imageIndex
                 textureCount++
-                ""","baseColorTexture":{"index":$imageIndex}""
+                ",\"baseColorTexture\":{\"index\":$imageIndex}"
             } else ""
-            materials.append("""{"name":"${item.color}","alphaMode":"$alphaMode","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}$texturePart}""")
+            materials.append("""{"name":"${item.color}","alphaMode":"$alphaMode","doubleSided":true,"pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}$texturePart}}""")
         }
         val sceneNodes = objects.indices.joinToString(",")
         val textureJson = if (textureCount > 0) ""","images":[$images],"textures":[$textures],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497}]""" else ""
