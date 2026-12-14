@@ -227,6 +227,14 @@ class EditorActivity : Activity() {
         persistenceActions.addView(actionButton("Load saved", { loadSavedScene() }), weightedParams())
         root.addView(sectionLabel("PROJECT  /  LOCAL STORAGE"))
         root.addView(persistenceActions)
+        root.addView(sectionLabel("EDITABLE PROJECT BACKUP  /  ELORA"))
+        val projectFileActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        projectFileActions.addView(actionButton("Export project", { exportProject() }), weightedParams())
+        projectFileActions.addView(actionButton("Import project", { importProject() }), weightedParams())
+        root.addView(projectFileActions)
         root.addView(sectionLabel("3D MODEL FILES  /  GLB"))
         val modelFileActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -266,7 +274,79 @@ class EditorActivity : Activity() {
     private val textureRequestCode = 7412
     private val importGlbRequestCode = 7413
     private val exportGlbRequestCode = 7414
+    private val importProjectRequestCode = 7415
+    private val exportProjectRequestCode = 7416
     private val maxGlbBytes = 50L * 1024L * 1024L
+    private val maxProjectBytes = 10L * 1024L * 1024L
+
+    private fun exportProject() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, projectName.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".elora.json")
+        }
+        startActivityForResult(intent, exportProjectRequestCode)
+    }
+
+    private fun importProject() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, importProjectRequestCode)
+    }
+
+    private fun writeProjectExport(uri: Uri) {
+        try {
+            val backup = org.json.JSONObject(serializeScene())
+                .put("format", "ELORA_PROJECT").put("version", 1).put("projectName", projectName).toString(2)
+            contentResolver.openOutputStream(uri, "w")?.use { it.write(backup.toByteArray(Charsets.UTF_8)) }
+                ?: throw IllegalStateException("Unable to open destination")
+            status.text = "EDITABLE PROJECT EXPORTED • ${sceneObjects.size} OBJECT(S)"
+        } catch (_: Exception) {
+            status.text = "PROJECT EXPORT FAILED"
+        }
+    }
+
+    private fun readProjectImport(uri: Uri) {
+        try {
+            val raw = contentResolver.openInputStream(uri)?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(chunk)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxProjectBytes) throw IllegalArgumentException("Project file too large")
+                    output.write(chunk, 0, count)
+                }
+                output.toString("UTF-8")
+            } ?: throw IllegalStateException("Unable to read project")
+            val imported = org.json.JSONObject(raw)
+            if (imported.optString("format") != "ELORA_PROJECT" || imported.optInt("version", -1) != 1 ||
+                !imported.has("objects") || imported.getJSONArray("objects").length() == 0) {
+                status.text = "NOT A VALID ELORA PROJECT FILE"
+                return
+            }
+            val previous = serializeScene()
+            scenePreferences().edit().putString(sceneStorageKey, imported.toString()).commit()
+            if (!restoreScene()) {
+                scenePreferences().edit().putString(sceneStorageKey, previous).commit()
+                restoreScene()
+                status.text = "PROJECT IMPORT FAILED • CURRENT SCENE KEPT"
+                return
+            }
+            importedPreviewBytes = null
+            undoHistory.clear()
+            redoHistory.clear()
+            refreshScene()
+            status.text = "EDITABLE PROJECT IMPORTED • ${sceneObjects.size} OBJECT(S)"
+        } catch (_: Exception) {
+            status.text = "COULD NOT IMPORT THIS PROJECT FILE"
+        }
+    }
 
     private fun importGlb() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -357,6 +437,14 @@ class EditorActivity : Activity() {
         }
         if (requestCode == exportGlbRequestCode) {
             writeExport(uri)
+            return
+        }
+        if (requestCode == importProjectRequestCode) {
+            readProjectImport(uri)
+            return
+        }
+        if (requestCode == exportProjectRequestCode) {
+            writeProjectExport(uri)
             return
         }
         if (requestCode != textureRequestCode) return
