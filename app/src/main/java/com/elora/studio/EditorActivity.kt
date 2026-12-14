@@ -640,7 +640,6 @@ class EditorActivity : Activity() {
             val qy = cx*sy*cz + sx*cy*sz
             val qz = cx*cy*sz - sx*sy*cz
             nodes.append("""{"mesh":$i,"translation":[${layoutX + item.x},${item.y},${item.z}],"rotation":[$qx,$qy,$qz,$qw],"scale":[${item.scaleX},${item.scaleY},${item.scaleZ}]}""")
-            val item = objects[i]
             val c = materialColor(item.color)
             val alpha = item.opacity.coerceIn(0.1f, 1f)
             val alphaMode = if (alpha < 0.999f) "BLEND" else "OPAQUE"
