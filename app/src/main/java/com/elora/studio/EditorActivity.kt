@@ -34,7 +34,10 @@ private data class SceneObject(
     var rotationZ: Float = 0f,
     var scaleX: Float = 1f,
     var scaleY: Float = 1f,
-    var scaleZ: Float = 1f
+    var scaleZ: Float = 1f,
+    var metallic: Float = 0.22f,
+    var roughness: Float = 0.32f,
+    var opacity: Float = 1f
 )
 
 class EditorActivity : Activity() {
@@ -164,6 +167,18 @@ class EditorActivity : Activity() {
         root.addView(buttonStrip(colors.keys.toList()) { color ->
             selectedObject?.let { it.color = color; refreshScene() }
         })
+        root.addView(actionButton("Custom colour  /  HEX") { chooseCustomColor() },
+            LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        root.addView(sectionLabel("MATERIAL PROPERTIES"))
+        root.addView(axisControlRow("METAL", 0.1f) { item, delta ->
+            item.metallic = (item.metallic + delta).coerceIn(0f, 1f)
+        })
+        root.addView(axisControlRow("ROUGH", 0.1f) { item, delta ->
+            item.roughness = (item.roughness + delta).coerceIn(0.05f, 1f)
+        })
+        root.addView(axisControlRow("ALPHA", 0.1f) { item, delta ->
+            item.opacity = (item.opacity + delta).coerceIn(0.1f, 1f)
+        })
 
         val persistenceActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -215,6 +230,9 @@ class EditorActivity : Activity() {
             obj.put("scaleX", item.scaleX.toDouble())
             obj.put("scaleY", item.scaleY.toDouble())
             obj.put("scaleZ", item.scaleZ.toDouble())
+            obj.put("metallic", item.metallic.toDouble())
+            obj.put("roughness", item.roughness.toDouble())
+            obj.put("opacity", item.opacity.toDouble())
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -275,7 +293,7 @@ class EditorActivity : Activity() {
                     obj.optInt("id", i + 1),
                     obj.optString("name", "$shape ${i + 1}"),
                     if (shape in listOf("Cube", "Sphere", "Cylinder", "Cone", "Plane")) shape else "Cube",
-                    if (colors.containsKey(color)) color else "Ivory",
+                    if (colors.containsKey(color) || color.matches(Regex("#[0-9A-Fa-f]{6}"))) color else "Ivory",
                     obj.optDouble("x", 0.0).toFloat(),
                     obj.optDouble("y", 0.0).toFloat(),
                     obj.optDouble("z", 0.0).toFloat(),
@@ -284,7 +302,10 @@ class EditorActivity : Activity() {
                     obj.optDouble("rotationZ", 0.0).toFloat(),
                     obj.optDouble("scaleX", 1.0).toFloat().coerceIn(0.1f, 4f),
                     obj.optDouble("scaleY", 1.0).toFloat().coerceIn(0.1f, 4f),
-                    obj.optDouble("scaleZ", 1.0).toFloat().coerceIn(0.1f, 4f)
+                    obj.optDouble("scaleZ", 1.0).toFloat().coerceIn(0.1f, 4f),
+                    obj.optDouble("metallic", 0.22).toFloat().coerceIn(0f, 1f),
+                    obj.optDouble("roughness", 0.32).toFloat().coerceIn(0.05f, 1f),
+                    obj.optDouble("opacity", 1.0).toFloat().coerceIn(0.1f, 1f)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -303,6 +324,44 @@ class EditorActivity : Activity() {
         } else {
             refreshScene()
             status.text = "SAVED SCENE LOADED • ${sceneObjects.size} OBJECT(S)"
+        }
+    }
+
+    private fun chooseCustomColor() {
+        val item = selectedObject ?: return
+        val field = EditText(this).apply {
+            hint = "#C8B89A"
+            setSingleLine(true)
+            setText(if (item.color.startsWith("#")) item.color else "")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Custom material colour")
+            .setMessage("Enter a six-digit HEX colour, for example #C8B89A.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply") { _, _ ->
+                val hex = field.text.toString().trim().uppercase()
+                if (hex.matches(Regex("#[0-9A-F]{6}"))) {
+                    item.color = hex
+                    refreshScene()
+                } else {
+                    status.text = "ENTER A VALID HEX COLOUR"
+                }
+            }.show()
+    }
+
+    private fun materialColor(name: String): FloatArray {
+        colors[name]?.let { return it }
+        return try {
+            val parsed = Color.parseColor(name)
+            floatArrayOf(
+                Color.red(parsed) / 255f,
+                Color.green(parsed) / 255f,
+                Color.blue(parsed) / 255f,
+                1f
+            )
+        } catch (_: Exception) {
+            colors.getValue("Ivory")
         }
     }
 
@@ -581,8 +640,11 @@ class EditorActivity : Activity() {
             val qy = cx*sy*cz + sx*cy*sz
             val qz = cx*cy*sz - sx*sy*cz
             nodes.append("""{"mesh":$i,"translation":[${layoutX + item.x},${item.y},${item.z}],"rotation":[$qx,$qy,$qz,$qw],"scale":[${item.scaleX},${item.scaleY},${item.scaleZ}]}""")
-            val c = colors[objects[i].color] ?: colors.getValue("Emerald")
-            materials.append("""{"name":"${objects[i].color}","pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},${c[3]}],"metallicFactor":0.22,"roughnessFactor":0.32}}""")
+            val item = objects[i]
+            val c = materialColor(item.color)
+            val alpha = item.opacity.coerceIn(0.1f, 1f)
+            val alphaMode = if (alpha < 0.999f) ""","alphaMode":"BLEND","doubleSided":true""" else ""
+            materials.append("""{"name":"${item.color}","alphaMode":"OPAQUE","pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},$alpha],"metallicFactor":${item.metallic.coerceIn(0f,1f)},"roughnessFactor":${item.roughness.coerceIn(0.05f,1f)}}$alphaMode""")
         }
         val sceneNodes = objects.indices.joinToString(",")
         val json = """{"asset":{"version":"2.0","generator":"ELORA"},"scene":0,"scenes":[{"nodes":[$sceneNodes]}],"nodes":[$nodes],"meshes":[$gltfMeshes],"materials":[$materials],"buffers":[{"byteLength":$binaryLength}],"bufferViews":[$views],"accessors":[$accessors]}"""
