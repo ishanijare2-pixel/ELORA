@@ -26,7 +26,15 @@ private data class SceneObject(
     var name: String,
     var shape: String,
     var color: String,
-    var scale: Float = 1f
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var z: Float = 0f,
+    var rotationX: Float = 0f,
+    var rotationY: Float = 0f,
+    var rotationZ: Float = 0f,
+    var scaleX: Float = 1f,
+    var scaleY: Float = 1f,
+    var scaleZ: Float = 1f
 )
 
 class EditorActivity : Activity() {
@@ -116,17 +124,22 @@ class EditorActivity : Activity() {
         actions.addView(actionButton("Delete") { deleteSelected() }, weightedParams())
         root.addView(actions)
 
-        root.addView(sectionLabel("TRANSFORM  •  UNIFORM SCALE"))
-        val transform = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(10, 2, 10, 5)
-            setBackgroundColor(Color.rgb(20, 29, 25))
-        }
-        transform.addView(actionButton("− Scale") { changeScale(-0.25f) }, weightedParams())
-        transform.addView(actionButton("Reset") { selectedObject?.let { it.scale = 1f; refreshScene() } }, weightedParams())
-        transform.addView(actionButton("+ Scale") { changeScale(0.25f) }, weightedParams())
-        root.addView(transform)
+        root.addView(sectionLabel("MOVE  •  X / Y / Z"))
+        root.addView(axisControlRow("X") { item, delta -> item.x = (item.x + delta).coerceIn(-5f, 5f) })
+        root.addView(axisControlRow("Y") { item, delta -> item.y = (item.y + delta).coerceIn(-5f, 5f) })
+        root.addView(axisControlRow("Z") { item, delta -> item.z = (item.z + delta).coerceIn(-5f, 5f) })
+
+        root.addView(sectionLabel("ROTATE  •  X / Y / Z"))
+        root.addView(axisControlRow("X°") { item, delta -> item.rotationX = wrapDegrees(item.rotationX + delta) }, 15f)
+        root.addView(axisControlRow("Y°") { item, delta -> item.rotationY = wrapDegrees(item.rotationY + delta) }, 15f)
+        root.addView(axisControlRow("Z°") { item, delta -> item.rotationZ = wrapDegrees(item.rotationZ + delta) }, 15f)
+
+        root.addView(sectionLabel("SCALE  •  X / Y / Z"))
+        root.addView(axisControlRow("X") { item, delta -> item.scaleX = (item.scaleX + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
+        root.addView(axisControlRow("Y") { item, delta -> item.scaleY = (item.scaleY + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
+        root.addView(axisControlRow("Z") { item, delta -> item.scaleZ = (item.scaleZ + delta * 0.1f).coerceIn(0.1f, 4f) }, 0.25f)
+        root.addView(actionButton("Reset transforms") { resetSelectedTransforms() },
+            LinearLayout.LayoutParams(-1, 44).apply { setMargins(12, 3, 12, 8) })
 
         root.addView(sectionLabel("MATERIAL PRESETS  •  SELECTED OBJECT"))
         root.addView(buttonStrip(colors.keys.toList()) { color ->
@@ -231,10 +244,38 @@ class EditorActivity : Activity() {
         refreshScene()
     }
 
-    private fun changeScale(delta: Float) {
-        val item = selectedObject ?: return
-        item.scale = (item.scale + delta).coerceIn(0.25f, 2.5f)
-        refreshScene()
+    private fun axisControlRow(axis: String, step: Float = 0.25f, update: (SceneObject, Float) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 1, 12, 1)
+            setBackgroundColor(Color.rgb(20, 29, 25))
+        }
+        row.addView(TextView(this).apply {
+            text = axis
+            textSize = 11f
+            setTextColor(Color.rgb(114, 214, 160))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(38, 38))
+        row.addView(actionButton("−") { selectedObject?.let { update(it, -step); refreshScene() } }, weightedParams())
+        row.addView(actionButton("+") { selectedObject?.let { update(it, step); refreshScene() } }, weightedParams())
+        return row
+    }
+
+    private fun wrapDegrees(value: Float): Float {
+        var result = value % 360f
+        if (result > 180f) result -= 360f
+        if (result < -180f) result += 360f
+        return result
+    }
+
+    private fun resetSelectedTransforms() {
+        selectedObject?.let { item ->
+            item.x = 0f; item.y = 0f; item.z = 0f
+            item.rotationX = 0f; item.rotationY = 0f; item.rotationZ = 0f
+            item.scaleX = 1f; item.scaleY = 1f; item.scaleZ = 1f
+            refreshScene()
+        }
     }
 
     private fun selectObject(id: Int) {
@@ -257,7 +298,7 @@ class EditorActivity : Activity() {
     private fun refreshStatus() {
         val item = selectedObject
         status.text = if (item == null) "SCENE EMPTY" else
-            "${item.name.uppercase()}  •  ${item.shape.uppercase()}  •  ${item.color.uppercase()}  •  ${"%.2f".format(item.scale)}×     |     ${sceneObjects.size} OBJECT(S)"
+            "${item.name.uppercase()} • ${item.shape.uppercase()} • POS ${"%.1f".format(item.x)},${"%.1f".format(item.y)},${"%.1f".format(item.z)} • ROT ${"%.0f".format(item.rotationX)},${"%.0f".format(item.rotationY)},${"%.0f".format(item.rotationZ)} • ${sceneObjects.size} OBJECT(S)"
     }
 
     private fun refreshScene() {
@@ -299,7 +340,7 @@ class EditorActivity : Activity() {
     )
 
     private fun createSceneGlb(objects: List<SceneObject>): ByteBuffer {
-        val meshes = objects.map { item -> makeMesh(item.shape, item.scale) }
+        val meshes = objects.map { item -> makeMesh(item.shape, 1f) }
         val chunks = mutableListOf<ByteArray>()
         val meshInfo = mutableListOf<String>()
         var offset = 0
@@ -360,8 +401,19 @@ class EditorActivity : Activity() {
             views.append("""{"buffer":0,"byteOffset":$po,"byteLength":$pl,"target":34962},{"buffer":0,"byteOffset":$no,"byteLength":$nl,"target":34962},{"buffer":0,"byteOffset":$io,"byteLength":$il,"target":34963}""")
             accessors.append("""{"bufferView":$viewBase,"componentType":5126,"count":$vc,"type":"VEC3","min":$minJson,"max":$maxJson},{"bufferView":${viewBase + 1},"componentType":5126,"count":$vc,"type":"VEC3"},{"bufferView":${viewBase + 2},"componentType":5123,"count":$ic,"type":"SCALAR"}""")
             gltfMeshes.append("""{"primitives":[{"attributes":{"POSITION":$accessorBase,"NORMAL":${accessorBase + 1}},"indices":${accessorBase + 2},"material":$i}]}""")
-            val x = (i - (objects.size - 1) / 2f) * 2.4f
-            nodes.append("""{"mesh":$i,"translation":[$x,0,0]}""")
+            val item = objects[i]
+            val layoutX = (i - (objects.size - 1) / 2f) * 2.4f
+            val rx = Math.toRadians(item.rotationX.toDouble()).toFloat() / 2f
+            val ry = Math.toRadians(item.rotationY.toDouble()).toFloat() / 2f
+            val rz = Math.toRadians(item.rotationZ.toDouble()).toFloat() / 2f
+            val cx = cos(rx); val sx = sin(rx)
+            val cy = cos(ry); val sy = sin(ry)
+            val cz = cos(rz); val sz = sin(rz)
+            val qw = cx*cy*cz + sx*sy*sz
+            val qx = sx*cy*cz - cx*sy*sz
+            val qy = cx*sy*cz + sx*cy*sz
+            val qz = cx*cy*sz - sx*sy*cz
+            nodes.append("""{"mesh":$i,"translation":[${layoutX + item.x},${item.y},${item.z}],"rotation":[$qx,$qy,$qz,$qw],"scale":[${item.scaleX},${item.scaleY},${item.scaleZ}]}""")
             val c = colors[objects[i].color] ?: colors.getValue("Emerald")
             materials.append("""{"name":"${objects[i].color}","pbrMetallicRoughness":{"baseColorFactor":[${c[0]},${c[1]},${c[2]},${c[3]}],"metallicFactor":0.22,"roughnessFactor":0.32}}""")
         }
