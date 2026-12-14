@@ -34,8 +34,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("com.google.android.filament:filament-android:1.81.2")
-    implementation("com.google.android.filament:gltfio-android:1.81.2")
-    implementation("com.google.android.filament:filament-utils-android:1.81.2")
+    implementation("com.google.android.filament:filament-android:1.56.0")
+    implementation("com.google.android.filament:gltfio-android:1.56.0")
+    implementation("com.google.android.filament:filament-utils-android:1.56.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
