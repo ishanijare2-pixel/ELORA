@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -248,13 +249,11 @@ private fun TopBrandBar() {
         Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 18.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(15.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFE0D6C7), EmeraldDeep))),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("E", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        }
+        Image(
+            painter = painterResource(R.drawable.elora_logo),
+            contentDescription = "ELORA logo",
+            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+        )
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("ELORA", color = Cream, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
