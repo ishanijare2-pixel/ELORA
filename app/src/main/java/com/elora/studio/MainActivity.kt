@@ -91,7 +91,7 @@ private fun EloraApp(context: Context) {
                 TopBrandBar()
                 Box(Modifier.weight(1f)) {
                     when (selected) {
-                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, { launchEditor(it) })
+                        "Home" -> HomeScreen(projects, { showCreate = true }, { selected = "Projects" }, { launchEditor("Untitled Project") }, { launchEditor(it) })
                         "Create" -> CreateScreen({ showCreate = true }, { launchEditor("Untitled Project") })
                         "Assets" -> AssetsScreen()
                         "Projects" -> ProjectsScreen(projects, { showCreate = true }, { launchEditor(it) })
@@ -227,7 +227,7 @@ private fun SectionHeading(title: String, action: String? = null, onAction: (() 
 
 @Composable
 private fun HomeScreen(
-    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: (String) -> Unit
+    projects: List<String>, onCreate: () -> Unit, onOpenProjects: () -> Unit, onOpenStudio: () -> Unit, onOpenProject: (String) -> Unit
 ) {
     PageColumn {
         Spacer(Modifier.height(3.dp))
@@ -288,7 +288,7 @@ private fun HomeScreen(
             EmptyState("No projects yet", "Your next creation can start here.", Icons.Outlined.FolderOpen)
         } else {
             projects.take(3).forEachIndexed { index, project ->
-                ProjectRow(project, index) { onOpenStudio(project) }
+                ProjectRow(project, index) { onOpenProject(project) }
             }
         }
         Spacer(Modifier.height(5.dp))
