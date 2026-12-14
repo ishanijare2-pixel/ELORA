@@ -134,9 +134,9 @@ class EditorActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(actionButton("Duplicate") { duplicateSelected() }, weightedParams())
-        actions.addView(actionButton("Rename") { renameSelected() }, weightedParams())
-        actions.addView(actionButton("Delete") { deleteSelected() }, weightedParams())
+        actions.addView(actionButton("Duplicate", { duplicateSelected() }), weightedParams())
+        actions.addView(actionButton("Rename", { renameSelected() }), weightedParams())
+        actions.addView(actionButton("Delete", { deleteSelected() }), weightedParams())
         root.addView(actions)
 
         root.addView(sectionLabel("POSITION  /  X · Y · Z"))
@@ -237,9 +237,9 @@ class EditorActivity : Activity() {
             setTextColor(Color.rgb(131, 240, 178))
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(dp(38), dp(40)))
-        row.addView(actionButton("−") { selectedObject?.let { update(it, -step); refreshScene() } },
+        row.addView(actionButton("−", { selectedObject?.let { update(it, -step); refreshScene() } }),
             LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
-        row.addView(actionButton("+") { selectedObject?.let { update(it, step); refreshScene() } },
+        row.addView(actionButton("+", { selectedObject?.let { update(it, step); refreshScene() } }),
             LinearLayout.LayoutParams(0, dp(38), 1f))
         return row.apply {
             val params = LinearLayout.LayoutParams(-1, -2)
