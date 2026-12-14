@@ -47,7 +47,8 @@ private data class SceneObject(
     var meshDetail: Int = 1,
     var mirrorX: Boolean = false,
     var mirrorY: Boolean = false,
-    var mirrorZ: Boolean = false
+    var mirrorZ: Boolean = false,
+    var bevelAmount: Float = 0f
 )
 
 class EditorActivity : Activity() {
@@ -205,6 +206,18 @@ class EditorActivity : Activity() {
         })
         root.addView(actionButton("Reset mesh density") { setSelectedMeshDetail(1) },
             LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(3); bottomMargin = dp(5) })
+        root.addView(sectionLabel("MESH EDITOR  /  BEVEL"))
+        root.addView(TextView(this).apply {
+            text = "Round cube edges with a controlled bevel. Bevel is available for cube geometry; higher mesh density gives smoother corners."
+            setTextColor(Color.rgb(170, 166, 158))
+            textSize = 10f
+            setPadding(dp(3), 0, dp(3), dp(7))
+        })
+        root.addView(buttonStrip(listOf("Bevel 0", "Bevel 0.08", "Bevel 0.16", "Bevel 0.24")) { option ->
+            setSelectedBevel(option.substringAfter("Bevel ").toFloat())
+        })
+        root.addView(actionButton("Reset bevel") { setSelectedBevel(0f) },
+            LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(3); bottomMargin = dp(5) })
         root.addView(sectionLabel("MESH TRANSFORM  /  MIRROR AXES"))
         root.addView(buttonStrip(listOf("Mirror X", "Mirror Y", "Mirror Z")) { axis ->
             toggleMeshMirror(axis)
@@ -568,6 +581,7 @@ class EditorActivity : Activity() {
             obj.put("mirrorX", item.mirrorX)
             obj.put("mirrorY", item.mirrorY)
             obj.put("mirrorZ", item.mirrorZ)
+            obj.put("bevelAmount", item.bevelAmount.toDouble())
             array.put(obj)
         }
         return org.json.JSONObject().put("objects", array)
@@ -648,7 +662,8 @@ class EditorActivity : Activity() {
                     obj.optInt("meshDetail", 1).coerceIn(1, 3),
                     obj.optBoolean("mirrorX", false),
                     obj.optBoolean("mirrorY", false),
-                    obj.optBoolean("mirrorZ", false)
+                    obj.optBoolean("mirrorZ", false),
+                    obj.optDouble("bevelAmount", 0.0).toFloat().coerceIn(0f, 0.24f)
                 ))
             }
             nextId = max(root.optInt("nextId", 1), (sceneObjects.maxOfOrNull { it.id } ?: 0) + 1)
@@ -876,6 +891,22 @@ class EditorActivity : Activity() {
         }
         refreshScene()
         status.text = "$axis ${if ((axis == "Mirror X" && item.mirrorX) || (axis == "Mirror Y" && item.mirrorY) || (axis == "Mirror Z" && item.mirrorZ)) "ON" else "OFF"} • ${item.name.uppercase()}"
+    }
+
+    private fun setSelectedBevel(amount: Float) {
+        val item = selectedObject ?: return
+        if (item.locked) {
+            status.text = "OBJECT LOCKED • UNLOCK TO EDIT MESH"
+            return
+        }
+        if (item.shape != "Cube") {
+            status.text = "BEVEL CURRENTLY SUPPORTS CUBE OBJECTS"
+            return
+        }
+        item.bevelAmount = amount.coerceIn(0f, 0.24f)
+        if (item.bevelAmount > 0f) item.meshDetail = max(item.meshDetail, 3)
+        refreshScene()
+        status.text = if (item.bevelAmount == 0f) "BEVEL RESET • ${item.name.uppercase()}" else "BEVEL ${"%.2f".format(item.bevelAmount)} • ${item.name.uppercase()}"
     }
 
     private fun setSelectedMeshDetail(level: Int) {
@@ -1152,7 +1183,7 @@ class EditorActivity : Activity() {
     }
 
     private fun createSceneGlb(objects: List<SceneObject>): ByteBuffer {
-        val meshes = objects.map { item -> applyMeshMirrors(makeMesh(item.shape, 1f, item.meshDetail), item) }
+        val meshes = objects.map { item -> applyMeshMirrors(makeMesh(item.shape, 1f, item.meshDetail, item.bevelAmount), item) }
         val chunks = mutableListOf<ByteArray>()
         val meshInfo = mutableListOf<String>()
         val textureOffsets = MutableList<Int?>(objects.size) { null }
@@ -1292,7 +1323,7 @@ class EditorActivity : Activity() {
         }
     }
 
-    private fun makeMesh(shape: String, scale: Float, detail: Int = 1): MeshData {
+    private fun makeMesh(shape: String, scale: Float, detail: Int = 1, bevelAmount: Float = 0f): MeshData {
         val mesh = MeshData()
         fun triangle(a: FloatArray, b: FloatArray, c: FloatArray) {
             val ux = b[0]-a[0]; val uy = b[1]-a[1]; val uz = b[2]-a[2]
@@ -1414,7 +1445,8 @@ class EditorActivity : Activity() {
                 }
             }
         }
-        repeat((detail.coerceIn(1, 3)) - 1) {
+        val effectiveDetail = if (shape == "Cube" && bevelAmount > 0f) max(detail, 3) else detail
+        repeat((effectiveDetail.coerceIn(1, 3)) - 1) {
             val refined = MeshData()
             fun vertex(position: FloatArray, normal: FloatArray, uv: FloatArray): FloatArray =
                 floatArrayOf(position[0], position[1], position[2], normal[0], normal[1], normal[2], uv[0], uv[1])
@@ -1458,6 +1490,28 @@ class EditorActivity : Activity() {
             mesh.normals.clear(); mesh.normals.addAll(refined.normals)
             mesh.texcoords.clear(); mesh.texcoords.addAll(refined.texcoords)
             mesh.indices.clear(); mesh.indices.addAll(refined.indices)
+        }
+        if (shape == "Cube" && bevelAmount > 0f) {
+            val radius = bevelAmount.coerceIn(0f, 0.24f)
+            for (i in mesh.positions.indices step 3) {
+                val x = mesh.positions[i]
+                val y = mesh.positions[i + 1]
+                val z = mesh.positions[i + 2]
+                val cx = x.coerceIn(-1f + radius, 1f - radius)
+                val cy = y.coerceIn(-1f + radius, 1f - radius)
+                val cz = z.coerceIn(-1f + radius, 1f - radius)
+                var nx = x - cx
+                var ny = y - cy
+                var nz = z - cz
+                val length = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(0.00001f)
+                nx /= length; ny /= length; nz /= length
+                mesh.positions[i] = cx + nx * radius
+                mesh.positions[i + 1] = cy + ny * radius
+                mesh.positions[i + 2] = cz + nz * radius
+                mesh.normals[i] = nx
+                mesh.normals[i + 1] = ny
+                mesh.normals[i + 2] = nz
+            }
         }
         return mesh
     }
