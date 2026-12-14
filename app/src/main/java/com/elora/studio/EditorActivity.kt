@@ -157,6 +157,11 @@ class EditorActivity : Activity() {
         actions.addView(actionButton("Delete", { deleteSelected() }), weightedParams())
         root.addView(actions)
 
+        root.addView(sectionLabel("QUICK PLACEMENT  /  ALIGNMENT"))
+        root.addView(buttonStrip(listOf("Center X", "Center Y", "Center Z", "Ground", "Origin")) {
+            applyPlacementAction(it)
+        })
+
         root.addView(sectionLabel("POSITION  /  X · Y · Z"))
         root.addView(axisControlRow("X") { item, delta -> item.x = (item.x + delta).coerceIn(-5f, 5f) })
         root.addView(axisControlRow("Y") { item, delta -> item.y = (item.y + delta).coerceIn(-5f, 5f) })
@@ -729,6 +734,19 @@ class EditorActivity : Activity() {
         if (result > 180f) result -= 360f
         if (result < -180f) result += 360f
         return result
+    }
+
+    private fun applyPlacementAction(action: String) {
+        val item = selectedObject ?: return
+        when (action) {
+            "Center X" -> item.x = 0f
+            "Center Y" -> item.y = 0f
+            "Center Z" -> item.z = 0f
+            "Ground" -> item.y = item.scaleY * 0.5f
+            "Origin" -> { item.x = 0f; item.y = 0f; item.z = 0f }
+        }
+        refreshScene()
+        status.text = "$action APPLIED • ${item.name.uppercase()}"
     }
 
     private fun resetSelectedTransforms() {
