@@ -154,7 +154,7 @@ class EditorActivity : Activity() {
             applyTemplate(it)
         })
         root.addView(sectionLabel("ADD TO SCENE"))
-        root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane")) {
+        root.addView(buttonStrip(listOf("＋ Cube", "＋ Sphere", "＋ Cylinder", "＋ Cone", "＋ Plane", "＋ Torus")) {
             addObject(it.removePrefix("＋ "))
         })
 
@@ -1157,6 +1157,27 @@ class EditorActivity : Activity() {
                 for(r in 0 until rings) for(s in 0 until segments) {
                     val n=(s+1)%segments
                     quad(points[r][s],points[r+1][s],points[r+1][n],points[r][n])
+                }
+            }
+            "Torus" -> {
+                val majorSegments = 40
+                val minorSegments = 12
+                val majorRadius = 0.68f
+                val minorRadius = 0.28f
+                val points = Array(majorSegments) { i ->
+                    val u = (2.0 * Math.PI * i / majorSegments).toFloat()
+                    Array(minorSegments) { j ->
+                        val v = (2.0 * Math.PI * j / minorSegments).toFloat()
+                        val ring = majorRadius + minorRadius * cos(v)
+                        floatArrayOf(ring * cos(u), minorRadius * sin(v), ring * sin(u))
+                    }
+                }
+                for (i in 0 until majorSegments) {
+                    val nextI = (i + 1) % majorSegments
+                    for (j in 0 until minorSegments) {
+                        val nextJ = (j + 1) % minorSegments
+                        quad(points[i][j], points[nextI][j], points[nextI][nextJ], points[i][nextJ])
+                    }
                 }
             }
             "Cylinder","Cone" -> {
