@@ -1,6 +1,7 @@
 package com.elora.studio
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -129,10 +130,10 @@ private fun EloraApp(context: Context) {
                 Box(modifier = Modifier.weight(1f)) {
                     when (selected) {
                         "Home" -> HomeScreen(projects, onCreate = { showCreate = true }, onOpenProjects = { selected = "Projects" })
-                        "Create" -> CreateScreen(onCreate = { showCreate = true })
+                        "Create" -> CreateScreen(onCreate = { showCreate = true }, onOpenStudio = { context.startActivity(Intent(context, EditorActivity::class.java)) })
                         "Assets" -> PlaceholderScreen("Asset Library", "Your objects, materials, textures and reusable design presets will live here.", Icons.Outlined.Layers)
                         "Projects" -> ProjectsScreen(projects, onCreate = { showCreate = true })
-                        else -> PlaceholderScreen("Render Studio", "Lighting, cameras, scene presentation and final renders will be built here.", Icons.Outlined.Image)
+                        else -> StudioScreen(onOpenStudio = { context.startActivity(Intent(context, EditorActivity::class.java)) })
                     }
                 }
 
@@ -306,7 +307,7 @@ private fun ProjectRow(name: String) {
 }
 
 @Composable
-private fun CreateScreen(onCreate: () -> Unit) {
+private fun CreateScreen(onCreate: () -> Unit, onOpenStudio: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Create", color = Cream, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
         Text("Start with a blank canvas. Your tools will grow as your project evolves.", color = Muted, fontSize = 14.sp)
@@ -321,6 +322,11 @@ private fun CreateScreen(onCreate: () -> Unit) {
                     androidx.compose.material3.Icon(Icons.Outlined.ArrowForward, null)
                 }
             }
+        }
+        Button(onClick = onOpenStudio, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Open 3D workspace", fontWeight = FontWeight.Bold)
         }
         FeatureLine("Object tools", "Primitive shapes and transforms", Icons.Outlined.ViewInAr)
         FeatureLine("Materials", "Colours, surfaces and textures", Icons.Outlined.AutoAwesome)
@@ -356,5 +362,26 @@ private fun PlaceholderScreen(title: String, description: String, icon: ImageVec
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
         Spacer(Modifier.height(18.dp))
         Text("COMING IN A FUTURE BUILD", color = Emerald, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+@Composable
+private fun StudioScreen(onOpenStudio: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("ELORA Studio", color = Cream, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text("A real-time 3D viewport powered by Filament.", color = Muted, fontSize = 14.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = PanelRaised), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.material3.Icon(Icons.Outlined.ViewInAr, null, tint = Emerald, modifier = Modifier.size(36.dp))
+                Text("3D Workspace", color = Cream, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Open the interactive viewport to orbit around a rendered 3D object.", color = Muted, fontSize = 13.sp)
+                Button(onClick = onOpenStudio, colors = ButtonDefaults.buttonColors(containerColor = Emerald, contentColor = Ink)) {
+                    Text("Launch workspace")
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Icon(Icons.Outlined.ArrowForward, null)
+                }
+            }
+        }
     }
 }
